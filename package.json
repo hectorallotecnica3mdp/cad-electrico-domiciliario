@@ -1,0 +1,1 @@
+{"name":"cad-electrico-domiciliario","private":true,"type":"module","scripts":{"test":"node --test tests/"}}

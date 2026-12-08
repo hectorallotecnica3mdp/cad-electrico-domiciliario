@@ -1,0 +1,109 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { detectRooms, polygonArea, polygonPerimeter } from '../js/geometry.js';
+import { proyectoEjemplo, nuevoProyecto, sincronizarAmbientes } from '../js/model.js';
+import { cuadroDeCargas } from '../js/loads.js';
+import { revisarProyecto } from '../js/validator.js';
+import { generarDXF } from '../js/dxf.js';
+import { generarSVGPagina } from '../js/print.js';
+
+const muro = (x1, y1, x2, y2) => ({ id: `${x1},${y1},${x2},${y2}`, x1, y1, x2, y2, esp: 15 });
+const rect = (w, h) => [muro(0, 0, w, 0), muro(w, 0, w, h), muro(w, h, 0, h), muro(0, h, 0, 0)];
+
+test('área y perímetro de polígono', () => {
+  const pts = [{ x: 0, y: 0 }, { x: 400, y: 0 }, { x: 400, y: 300 }, { x: 0, y: 300 }];
+  assert.equal(polygonArea(pts), 120000);
+  assert.equal(polygonPerimeter(pts), 1400);
+});
+
+test('detecta un recinto rectangular', () => {
+  const r = detectRooms(rect(400, 300));
+  assert.equal(r.length, 1);
+  assert.ok(Math.abs(r[0].area - 120000) < 1);
+});
+
+test('un muro con T divide el recinto en dos', () => {
+  const r = detectRooms([...rect(400, 300), muro(200, 0, 200, 300)]);
+  assert.equal(r.length, 2);
+  for (const x of r) assert.ok(Math.abs(x.area - 60000) < 1);
+});
+
+test('un muro suelto no genera recinto', () => {
+  assert.equal(detectRooms([...rect(400, 300), muro(400, 150, 600, 150)]).length, 1);
+});
+
+test('proyecto de ejemplo: 5 ambientes, ~54 m²', () => {
+  const p = proyectoEjemplo();
+  const d = sincronizarAmbientes(p);
+  assert.equal(d.length, 5);
+  assert.ok(d.every((a) => a.tipo));
+  const total = d.reduce((s, a) => s + a.m2, 0);
+  assert.ok(total > 45 && total < 65, `total ${total}`);
+});
+
+test('cuadro de cargas: reglas de demanda', () => {
+  const p = nuevoProyecto();
+  p.circuitos = [
+    { id: 'a', tipo: 'IUG', nombre: 'IUG 1', color: '#fff' },
+    { id: 'b', tipo: 'TUG', nombre: 'TUG 1', color: '#fff' },
+    { id: 'c', tipo: 'TUE', nombre: 'TUE 1', color: '#fff' },
+  ];
+  p.puntos = [
+    ...Array.from({ length: 6 }, (_, i) => ({ id: `l${i}`, tipo: 'luz', x: i, y: 0, circuito: 'a' })),
+    { id: 't1', tipo: 'toma2', x: 0, y: 0, circuito: 'b' },
+    { id: 'u1', tipo: 'aire', x: 0, y: 0, circuito: 'c' },
+  ];
+  const c = cuadroDeCargas(p);
+  const f = Object.fromEntries(c.filas.map((x) => [x.id, x]));
+  assert.equal(f.a.bocas, 6);
+  assert.equal(Math.round(f.a.va), 240); // 2/3 × 6 × 60
+  assert.equal(f.b.va, 2200);
+  assert.ok(f.c.va >= 3300);
+  assert.ok(f.a.proteccion >= 10 && f.a.proteccion <= 16);
+  assert.ok(f.a.uso > 0 && f.a.uso <= 100);
+  assert.ok(c.totalVA > 5700);
+});
+
+test('validador: el ejemplo es conforme', () => {
+  const p = proyectoEjemplo();
+  const rev = revisarProyecto(p, sincronizarAmbientes(p));
+  assert.deepEqual(rev.issues.filter((i) => i.severidad === 'falta'), []);
+  assert.equal(rev.conforme, true);
+});
+
+test('validador: reporta faltantes', () => {
+  const p = proyectoEjemplo();
+  p.puntos = [];
+  p.ajustes.diferencial = false;
+  p.ajustes.pat = false;
+  const rev = revisarProyecto(p, sincronizarAmbientes(p));
+  assert.equal(rev.conforme, false);
+  const txt = rev.issues.map((i) => i.texto).join('\n');
+  assert.match(txt, /boca/);
+  assert.match(txt, /diferencial/i);
+  assert.match(txt, /tierra/i);
+  assert.ok(rev.issues.every((i) => i.severidad !== 'falta' || i.enfocar));
+});
+
+test('validador: más de 15 bocas en un circuito', () => {
+  const p = proyectoEjemplo();
+  const c = p.circuitos.find((x) => x.tipo === 'IUG');
+  for (let i = 0; i < 16; i++) p.puntos.push({ id: `x${i}`, tipo: 'luz', x: 50, y: 50, circuito: c.id });
+  const rev = revisarProyecto(p, sincronizarAmbientes(p));
+  assert.ok(rev.issues.some((i) => i.severidad === 'falta' && /máximo es 15/.test(i.texto)));
+});
+
+test('DXF: capas y estructura', () => {
+  const p = proyectoEjemplo();
+  const dxf = generarDXF(p, sincronizarAmbientes(p));
+  for (const l of ['MUROS', 'PUERTAS', 'VENTANAS', 'ELECTRICO', 'COTAS', 'TEXTO']) assert.ok(dxf.includes(l), l);
+  assert.match(dxf, /ENTITIES/);
+  assert.match(dxf.trimEnd(), /EOF$/);
+});
+
+test('PDF: página SVG con rótulo', () => {
+  const p = proyectoEjemplo();
+  const pag = generarSVGPagina(p, sincronizarAmbientes(p), 50, new Date('2025-01-02'));
+  assert.ok(pag.svg.includes('1:50'));
+  assert.ok(pag.svg.includes(p.nombre));
+});

@@ -1,0 +1,191 @@
+// Dibujo en Canvas 2D y pruebas de impacto (hit-testing).
+import { dirMuro, tramosMuro, primitivasAbertura, simbolo, cotaMuro, puntoEnMuro, ESPESOR, intervaloAbertura } from './plano.js';
+import { projectOnSegment, pointInPolygon } from './geometry.js';
+import { nombreAmbiente } from './rules.js';
+
+export const TEMA = {
+  fondo: '#14171c', grilla: '#1f252d', grillaMayor: '#2b333d', muro: '#d7dde4', cota: '#7fd0ff',
+  puerta: '#ffd400', ventana: '#7fd0ff', texto: '#e7edf3', sel: '#ffd400', preview: '#ffd400',
+  ambiente: 'rgba(255,212,0,0.05)', resalte: 'rgba(255,212,0,0.28)',
+};
+
+export function aPantalla(v, x, y) { return { x: (x - v.x) * v.z, y: (y - v.y) * v.z }; }
+export function aMundo(v, sx, sy) { return { x: sx / v.z + v.x, y: sy / v.z + v.y }; }
+
+function prim(ctx, pr, esc, tx = 0, ty = 0) {
+  if (pr.t === 'line') { ctx.moveTo((pr.x1) * esc + tx, pr.y1 * esc + ty); ctx.lineTo(pr.x2 * esc + tx, pr.y2 * esc + ty); }
+  else if (pr.t === 'circle') { ctx.moveTo(pr.x * esc + tx + pr.r * esc, pr.y * esc + ty); ctx.arc(pr.x * esc + tx, pr.y * esc + ty, pr.r * esc, 0, Math.PI * 2); }
+  else if (pr.t === 'arc') { ctx.moveTo(pr.cx * esc + tx + Math.cos(pr.a0) * pr.r * esc, pr.cy * esc + ty + Math.sin(pr.a0) * pr.r * esc); ctx.arc(pr.cx * esc + tx, pr.cy * esc + ty, pr.r * esc, pr.a0, pr.a0 + pr.delta, pr.delta < 0); }
+}
+
+export function dibujar(ctx, W, H, e) {
+  const { p, derivados, v } = e;
+  ctx.save();
+  ctx.fillStyle = TEMA.fondo;
+  ctx.fillRect(0, 0, W, H);
+
+  // Grilla
+  let paso = p.paso || 10;
+  while (paso * v.z < 9) paso *= 5;
+  const mayor = 100;
+  const x0 = Math.floor(v.x / paso) * paso, x1 = v.x + W / v.z;
+  const y0 = Math.floor(v.y / paso) * paso, y1 = v.y + H / v.z;
+  ctx.lineWidth = 1;
+  for (let pass = 0; pass < 2; pass++) {
+    ctx.beginPath();
+    ctx.strokeStyle = pass ? TEMA.grillaMayor : TEMA.grilla;
+    for (let x = x0; x <= x1; x += paso) {
+      const isM = Math.abs(x % mayor) < 1e-6;
+      if ((pass === 1) !== isM) continue;
+      const sx = Math.round((x - v.x) * v.z) + 0.5;
+      ctx.moveTo(sx, 0); ctx.lineTo(sx, H);
+    }
+    for (let y = y0; y <= y1; y += paso) {
+      const isM = Math.abs(y % mayor) < 1e-6;
+      if ((pass === 1) !== isM) continue;
+      const sy = Math.round((y - v.y) * v.z) + 0.5;
+      ctx.moveTo(0, sy); ctx.lineTo(W, sy);
+    }
+    ctx.stroke();
+  }
+
+  ctx.translate(-v.x * v.z, -v.y * v.z);
+  ctx.scale(v.z, v.z);
+
+  // Ambientes
+  for (const a of derivados) {
+    ctx.beginPath();
+    a.poly.forEach((q, i) => (i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y)));
+    ctx.closePath();
+    ctx.fillStyle = e.resalte === a.id ? TEMA.resalte : TEMA.ambiente;
+    ctx.fill();
+  }
+
+  // Muros
+  const selMuro = e.sel && e.sel.tipo === 'muro' ? e.sel.id : null;
+  for (const m of p.muros) {
+    const esp = m.esp || ESPESOR;
+    const L = dirMuro(m).L;
+    const tramos = tramosMuro(m, p.aberturas);
+    if (selMuro === m.id) {
+      ctx.strokeStyle = TEMA.sel; ctx.lineWidth = esp + 8 / v.z; ctx.lineCap = 'butt';
+      ctx.beginPath();
+      for (const [s0, s1] of tramos) { const a = puntoEnMuro(m, s0), b = puntoEnMuro(m, s1); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); }
+      ctx.stroke();
+    }
+    ctx.strokeStyle = TEMA.muro; ctx.lineWidth = Math.max(esp, 3 / v.z); ctx.lineCap = 'butt';
+    ctx.beginPath();
+    for (const [s0, s1] of tramos) {
+      const a = puntoEnMuro(m, s0 - (s0 <= 0.01 ? esp / 2 : 0)), b = puntoEnMuro(m, s1 + (s1 >= L - 0.01 ? esp / 2 : 0));
+      ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y);
+    }
+    ctx.stroke();
+  }
+
+  // Aberturas
+  for (const o of p.aberturas) {
+    const m = p.muros.find((q) => q.id === o.muro);
+    if (!m) continue;
+    const sel = e.sel && e.sel.tipo === 'abertura' && e.sel.id === o.id;
+    ctx.strokeStyle = sel ? '#fff' : o.tipo === 'ventana' ? TEMA.ventana : TEMA.puerta;
+    ctx.lineWidth = (sel ? 2.5 : 1.5) / v.z;
+    ctx.beginPath();
+    for (const pr of primitivasAbertura(m, o)) prim(ctx, pr, 1);
+    ctx.stroke();
+  }
+
+  // Cotas
+  const fs = 11 / v.z;
+  ctx.font = `${fs}px system-ui, sans-serif`;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  for (const m of p.muros) {
+    if (dirMuro(m).L * v.z < 34) continue;
+    const c = cotaMuro(m, (m.esp || ESPESOR) / 2 + 9 / v.z + 6);
+    let ang = c.angulo;
+    if (ang > Math.PI / 2 || ang < -Math.PI / 2) ang += Math.PI;
+    ctx.save();
+    ctx.translate(c.x, c.y); ctx.rotate(ang);
+    ctx.fillStyle = TEMA.cota;
+    ctx.fillText(c.texto, 0, 0);
+    ctx.restore();
+  }
+
+  // Puntos eléctricos
+  const esc = Math.max(1, 1.4 / v.z);
+  for (const q of p.puntos) {
+    const c = p.circuitos.find((k) => k.id === q.circuito);
+    const color = c ? c.color : '#ff3d3d';
+    const sel = e.sel && e.sel.tipo === 'punto' && e.sel.id === q.id;
+    if (sel) {
+      ctx.beginPath(); ctx.arc(q.x, q.y, 20 * esc, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(255,212,0,0.25)'; ctx.fill();
+    }
+    ctx.strokeStyle = color; ctx.fillStyle = color; ctx.lineWidth = 2 / v.z;
+    ctx.beginPath();
+    for (const pr of simbolo(q.tipo)) if (pr.t !== 'text') prim(ctx, pr, esc, q.x, q.y);
+    ctx.stroke();
+    if (q.tipo === 'interruptor') { ctx.beginPath(); ctx.arc(q.x, q.y, 5 * esc, 0, Math.PI * 2); ctx.fill(); }
+    if (q.tipo === 'aire') {
+      ctx.font = `bold ${8 * esc}px system-ui, sans-serif`; ctx.fillText('AA', q.x, q.y);
+      ctx.font = `${fs}px system-ui, sans-serif`;
+    }
+  }
+
+  // Rótulos de ambientes
+  for (const a of derivados) {
+    const nombre = a.nombre || (a.tipo ? nombreAmbiente(a.tipo) : 'Sin clasificar');
+    const tam = 13 / v.z;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.font = `600 ${tam}px system-ui, sans-serif`;
+    ctx.fillStyle = a.tipo ? TEMA.texto : '#ff9d4d';
+    ctx.fillText(nombre, a.anchor.x, a.anchor.y - tam * 1.6);
+    ctx.font = `${tam * 0.85}px system-ui, sans-serif`;
+    ctx.fillStyle = '#9fb0c0';
+    ctx.fillText(`${a.m2.toFixed(2).replace('.', ',')} m²`, a.anchor.x, a.anchor.y - tam * 0.5);
+    ctx.fillText(`perím. ${(a.perimetro / 100).toFixed(2).replace('.', ',')} m`, a.anchor.x, a.anchor.y + tam * 0.7);
+  }
+
+  // Vista previa de muro
+  if (e.preview) {
+    const { a, b } = e.preview;
+    ctx.strokeStyle = TEMA.preview; ctx.lineWidth = 2 / v.z; ctx.setLineDash([6 / v.z, 4 / v.z]);
+    ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+    ctx.setLineDash([]);
+    const L = Math.hypot(b.x - a.x, b.y - a.y);
+    ctx.fillStyle = TEMA.preview; ctx.font = `bold ${13 / v.z}px system-ui, sans-serif`;
+    ctx.fillText(`${Math.round(L)} cm`, (a.x + b.x) / 2, (a.y + b.y) / 2 - 14 / v.z);
+    ctx.beginPath(); ctx.arc(a.x, a.y, 5 / v.z, 0, Math.PI * 2); ctx.fill();
+  }
+  // Cursor con snap
+  if (e.cursor) {
+    ctx.strokeStyle = TEMA.preview; ctx.lineWidth = 1.5 / v.z;
+    ctx.beginPath(); ctx.arc(e.cursor.x, e.cursor.y, 6 / v.z, 0, Math.PI * 2); ctx.stroke();
+  }
+  ctx.restore();
+}
+
+/** Elemento bajo (wx,wy). tol en cm. Prioridad: punto, abertura, muro, ambiente. */
+export function elementoEn(p, derivados, wx, wy, tol) {
+  const P = { x: wx, y: wy };
+  let mejor = null;
+  for (const q of p.puntos) {
+    const d = Math.hypot(q.x - wx, q.y - wy);
+    if (d <= Math.max(tol, 14) && (!mejor || d < mejor.d)) mejor = { tipo: 'punto', id: q.id, d };
+  }
+  if (mejor) return mejor;
+  for (const o of p.aberturas) {
+    const m = p.muros.find((r) => r.id === o.muro);
+    if (!m) continue;
+    const [s0, s1] = intervaloAbertura(m, o);
+    const pr = projectOnSegment(P, puntoEnMuro(m, s0), puntoEnMuro(m, s1));
+    if (pr.d <= Math.max(tol, (m.esp || ESPESOR) / 2 + 4) && (!mejor || pr.d < mejor.d)) mejor = { tipo: 'abertura', id: o.id, d: pr.d };
+  }
+  if (mejor) return mejor;
+  for (const m of p.muros) {
+    const pr = projectOnSegment(P, { x: m.x1, y: m.y1 }, { x: m.x2, y: m.y2 });
+    if (pr.d <= Math.max(tol, (m.esp || ESPESOR) / 2) && (!mejor || pr.d < mejor.d)) mejor = { tipo: 'muro', id: m.id, d: pr.d, t: pr.t };
+  }
+  if (mejor) return mejor;
+  for (const a of derivados) if (pointInPolygon(P, a.poly)) return { tipo: 'ambiente', id: a.id, d: 0 };
+  return null;
+}

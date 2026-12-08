@@ -1,0 +1,63 @@
+﻿# CAD eléctrico domiciliario (AEA 90364)
+
+Mini‑CAD web para dibujar una vivienda y proyectar su instalación eléctrica domiciliaria en Argentina, siguiendo la reglamentación **AEA 90364** (parte 7‑770 / 7‑771). Pensado para **aprender**: dibujás muros, la app reconoce los ambientes, ubicás bocas y tomas, y "el maestro" revisa qué le falta al proyecto.
+
+> ⚠️ **Herramienta de aprendizaje.** No reemplaza el proyecto, el cálculo ni la dirección de un instalador/técnico matriculado. Los valores de la norma se tomaron de fuentes secundarias (ver más abajo); verificá siempre contra la edición vigente de la AEA.
+
+App estática: HTML + JavaScript vanilla (módulos ES) + Canvas. **Sin build ni dependencias.** Funciona en celular (táctil) y PC.
+
+## Uso
+
+Abrí `index.html` servido por HTTP (los módulos ES no cargan desde `file://`):
+
+```bash
+python -m http.server 8000   # o: npx serve .
+# → http://localhost:8000
+```
+
+Al abrir por primera vez se carga un **departamento de ejemplo** (54 m², conforme). El proyecto se guarda solo en `localStorage`.
+
+### Herramientas (barra inferior)
+
+| Herramienta | Atajo | Qué hace |
+|---|---|---|
+| Elegir | `V` | Seleccionar/editar; arrastrar puntos, aberturas y extremos de muro; arrastrar el fondo mueve la vista |
+| Muro | `M` | Tocar para iniciar, tocar para terminar (encadena). Escribí la **medida exacta en cm** y elegí la dirección con las flechas (o `Enter`) |
+| Puerta / Ventana | `P` / `W` | Tocar un muro; el ancho se elige en el panel |
+| Eléctrico | `E` | Elegir tipo (luz, interruptor, toma simple/doble, aire acond., cocina/horno), circuito y tocar el plano |
+| Borrar | `B` | Tocar el elemento |
+| Maestro | | Revisión según AEA; botón **Corregir** lleva al problema |
+
+Otros: pellizco para zoom, rueda del mouse, `+`/`-`, `F` encuadrar, `Ctrl+Z`/`Ctrl+Y`, `Supr`, `Esc`, espacio o botón derecho/central para mover la vista.
+
+Cuando un recinto se cierra aparece **"¿Qué pieza es?"** y se rotulan m² y perímetro (medidos al eje de los muros).
+
+### Menú ☰
+Cuadro de cargas · Circuitos · Ajustes (diferencial, puesta a tierra, paso de grilla) · **Exportar PDF** · **Exportar DXF** · Exportar/Importar JSON · Cargar ejemplo · Proyecto nuevo.
+
+- **PDF**: A4 a escala elegible (1:20 … 1:200) con rótulo (proyecto, fecha, superficie, escala) y segunda hoja con el cuadro de cargas. Usa el diálogo de impresión del navegador → "Guardar como PDF" (desactivá encabezados y usá escala 100 %).
+- **DXF**: formato R12 generado a mano, unidades en **cm**, capas `MUROS`, `PUERTAS`, `VENTANAS`, `ELECTRICO`, `COTAS`, `TEXTO`. Validado leyéndolo con `ezdxf`.
+
+## Reglas de la norma: `js/rules.js`
+Todas las cifras (grados de electrificación, circuitos mínimos, puntos mínimos por ambiente, máx. 15 bocas por circuito, protecciones y secciones, demanda por circuito, simultaneidad) están en `js/rules.js` con comentarios de referencia (artículo/tabla). Cada valor se marca `[fuente]` o `[aproximado]`. Podés editarlo para adaptarlo a otra edición de la norma; los tests de `cad/tests` te avisan si algo se rompe.
+
+**Fuentes y límites:** no se pudo acceder al texto oficial pago de la AEA; las cifras provienen de material técnico secundario que cita AEA 90364‑7‑770 (ed. 2017) y 7‑771. Los valores marcados `[aproximado]` (p. ej. factores de simultaneidad, potencia típica de tomas especiales, límite de 7 kVA monofásico) deben confirmarse. No se modelan volúmenes de baño, secciones por longitud/caída de tensión ni cálculo de cortocircuito.
+
+## Tests
+Lógica pura (geometría, cuadro de cargas, validador, DXF, PDF), con Node ≥ 18, desde la raíz del repo:
+
+```bash
+node --test tests/
+```
+
+## Estructura
+```
+  index.html  css/style.css
+  js/  app.js (UI)  model.js  geometry.js  rules.js  loads.js  validator.js
+       plano.js  render.js  dxf.js  print.js
+  tests/logica.test.js
+```
+
+## Publicar en GitHub Pages
+En *Settings -> Pages* elegi la rama `main` y la carpeta raiz (`/`); la app queda en `https://<usuario>.github.io/<repo>/`. Todas las rutas son relativas.
+
