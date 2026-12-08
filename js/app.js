@@ -1,7 +1,7 @@
 // Aplicación: interacción, herramientas, diálogos y exportaciones.
 import { Modelo, proyectoEjemplo, nuevoProyecto, uid } from './model.js';
 import { dist, wallLength, nearestWall, projectOnSegment, bbox, TOL } from './geometry.js';
-import { dirMuro, ESPESOR, simbolo } from './plano.js';
+import { dirMuro, ESPESOR, simbolo, arcoSVG } from './plano.js';
 import { dibujar, elementoEn, aMundo } from './render.js';
 import {
   TIPOS_AMBIENTE, nombreAmbiente, TIPOS_PUNTO, COLORES_CIRCUITO, TIPOS_CIRCUITO, GRADOS,
@@ -175,6 +175,7 @@ function borrar(sel) {
       p.aberturas = p.aberturas.filter((a) => a.muro !== sel.id);
     } else if (sel.tipo === 'abertura') p.aberturas = p.aberturas.filter((a) => a.id !== sel.id);
     else if (sel.tipo === 'punto') p.puntos = p.puntos.filter((q) => q.id !== sel.id);
+    else if (sel.tipo === 'tablero') delete p.tablero;
   });
   if (S.sel && S.sel.id === sel.id) S.sel = null;
   renderProps();
@@ -190,6 +191,13 @@ function crearCircuito(p, tipo) {
 
 function colocarPunto(q, tolCm) {
   const tipo = S.elecKind;
+  if (tipo === 'tablero') {
+    const pos = gridSnap(q, 5);
+    modelo.mutar((p) => { p.tablero = { x: pos.x, y: pos.y }; });
+    S.sel = { tipo: 'tablero', id: 'tablero' };
+    renderProps();
+    return;
+  }
   const tc = TIPOS_PUNTO[tipo].circuito;
   const pos = ubicarPunto(q, tipo, tolCm);
   let nuevoId = null;
@@ -311,6 +319,7 @@ $$('.tool[data-tool]').forEach((b) => b.addEventListener('click', () => setTool(
 function iconoSVG(tipo) {
   const f = (v) => r2(v);
   const body = simbolo(tipo).map((pr) => {
+    if (pr.t === 'arc') return `<path d="${arcoSVG(pr)}"/>`;
     if (pr.t === 'line') return `<line x1="${f(pr.x1)}" y1="${f(pr.y1)}" x2="${f(pr.x2)}" y2="${f(pr.y2)}"/>`;
     if (pr.t === 'circle') return `<circle cx="${f(pr.x)}" cy="${f(pr.y)}" r="${f(pr.r)}"/>`;
     return `<text x="0" y="3" font-size="8" text-anchor="middle" fill="currentColor" stroke="none">${pr.s}</text>`;
@@ -319,8 +328,9 @@ function iconoSVG(tipo) {
 }
 function actualizarPaleta() {
   $('#paletaBtns').innerHTML = Object.entries(TIPOS_PUNTO).map(([k, t]) =>
-    `<button class="pbtn${k === S.elecKind ? ' on' : ''}" data-k="${k}">${iconoSVG(k)}<span>${t.nombre.replace('Tomacorriente', 'Toma')}</span></button>`).join('');
-  const tc = TIPOS_PUNTO[S.elecKind].circuito;
+    `<button class="pbtn${k === S.elecKind ? ' on' : ''}" data-k="${k}">${iconoSVG(k)}<span>${t.nombre.replace('Tomacorriente', 'Toma')}</span></button>`).join('') +
+    `<button class="pbtn${S.elecKind === 'tablero' ? ' on' : ''}" data-k="tablero">${iconoSVG('tablero')}<span>Tablero</span></button>`;
+  const tc = S.elecKind === 'tablero' ? 'IUG' : TIPOS_PUNTO[S.elecKind].circuito;
   const lista = circuitosDe(tc);
   let val = S.circSel[tc];
   if (tc === 'TUE' && !val) val = '__nuevo';
@@ -336,7 +346,7 @@ $('#paletaBtns').addEventListener('click', (e) => {
   S.elecKind = b.dataset.k; actualizarPaleta();
 });
 $('#selCircuito').addEventListener('change', (e) => {
-  S.circSel[TIPOS_PUNTO[S.elecKind].circuito] = e.target.value;
+  S.circSel[S.elecKind === 'tablero' ? 'IUG' : TIPOS_PUNTO[S.elecKind].circuito] = e.target.value;
 });
 $('#btnCircuitos').addEventListener('click', () => abrirCircuitos());
 
@@ -393,9 +403,9 @@ cv.addEventListener('pointerdown', (e) => {
   const tol = S.down.tol;
   if (S.tool === 'sel' || S.tool === 'elec') {
     const hit = elementoEn(P(), modelo.derivados, w.x, w.y, tol);
-    if (S.tool === 'sel' && hit && (hit.tipo === 'punto' || hit.tipo === 'abertura')) {
+    if (S.tool === 'sel' && hit && (hit.tipo === 'punto' || hit.tipo === 'abertura' || hit.tipo === 'tablero')) {
       S.sel = { tipo: hit.tipo, id: hit.id }; renderProps();
-      S.drag = { tipo: hit.tipo === 'punto' ? 'punto' : 'abertura', id: hit.id, empezo: false };
+      S.drag = { tipo: hit.tipo, id: hit.id, empezo: false };
     } else if (S.tool === 'sel' && S.sel && S.sel.tipo === 'muro') {
       const m = P().muros.find((q) => q.id === S.sel.id);
       if (m) {
@@ -434,6 +444,10 @@ cv.addEventListener('pointermove', (e) => {
     if (d) {
       if (d.tipo === 'pan' && dn.moved) {
         S.view.x = d.vx - (sx - dn.sx) / S.view.z; S.view.y = d.vy - (sy - dn.sy) / S.view.z; pedir();
+      } else if (d.tipo === 'tablero' && dn.moved) {
+        if (!d.empezo) { modelo.checkpoint(); d.empezo = true; }
+        const pos = gridSnap(w, 5);
+        modelo.aplicar((p) => { p.tablero = { x: pos.x, y: pos.y }; });
       } else if (d.tipo === 'punto' && dn.moved) {
         const q = P().puntos.find((x) => x.id === d.id);
         if (q) {
@@ -583,6 +597,8 @@ function renderProps() {
       <label>Circuito<select id="pCirc">${opts}${q.circuito && opts.includes(`value="${q.circuito}"`) ? '' : '<option value="" selected>(sin circuito)</option>'}</select></label>
       ${t.circuito === 'TUE' ? `<label>Potencia (VA)<input id="pVA" type="number" inputmode="numeric" step="100" value="${q.va ?? t.va}"></label>` : ''}
       <button class="btn peligro" data-p="borrar">Borrar</button></div>`;
+  } else if (s.tipo === 'tablero') {
+    html = '<div class="fila"><strong>Tablero principal (TP)</strong><span class="ayuda">Los caños salen desde acá. Arrastralo para moverlo.</span><button class="btn peligro" data-p="borrar">Borrar</button></div>';
   } else if (s.tipo === 'ambiente') {
     const a = modelo.derivados.find((x) => x.id === s.id);
     if (!a) { S.sel = null; props.hidden = true; return; }

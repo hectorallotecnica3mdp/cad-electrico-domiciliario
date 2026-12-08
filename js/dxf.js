@@ -1,6 +1,6 @@
 // Generador de DXF (ASCII, formato R12/AC1009) escrito a mano. Unidades: cm.
 // El eje Y se invierte (en pantalla crece hacia abajo; en CAD hacia arriba).
-import { dirMuro, tramosMuro, primitivasAbertura, simbolo, cotaMuro, puntoEnMuro, ESPESOR } from './plano.js';
+import { canos, dirMuro, tramosMuro, primitivasAbertura, simbolo, cotaMuro, puntoEnMuro, ESPESOR } from './plano.js';
 import { nombreAmbiente } from './rules.js';
 
 export const CAPAS = [
@@ -94,6 +94,10 @@ export function generarDXF(p, derivados = []) {
     const capa = o.tipo === 'ventana' ? 'VENTANAS' : 'PUERTAS';
     for (const pr of primitivasAbertura(m, o)) emitirPrimitiva(w, capa, pr);
   }
+  for (const k of canos(p)) {
+    for (const tr of k.tramos) for (let i = 1; i < tr.length; i++) w.linea('ELECTRICO', tr[i - 1].x, tr[i - 1].y, tr[i].x, tr[i].y);
+  }
+  if (p.tablero) for (const pr of simbolo('tablero')) emitirPrimitiva(w, 'ELECTRICO', pr, p.tablero.x, p.tablero.y);
   for (const q of p.puntos) {
     for (const pr of simbolo(q.tipo)) emitirPrimitiva(w, 'ELECTRICO', pr, q.x, q.y);
     const c = p.circuitos.find((k) => k.id === q.circuito);

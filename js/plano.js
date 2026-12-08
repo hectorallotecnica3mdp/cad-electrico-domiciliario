@@ -74,6 +74,57 @@ export function primitivasAbertura(m, o) {
 }
 
 /** Primitivas del símbolo eléctrico, centradas en (0,0). */
+/** Simbolo de tomacorriente: arco tipo Omega con patas. */
+function omega(cx, r, pata) {
+  const a0 = (125 * Math.PI) / 180;
+  const px = r * Math.cos(a0), py = -1 + r * Math.sin(a0);
+  return [
+    { t: 'arc', cx, cy: -1, r, a0, delta: (290 * Math.PI) / 180 },
+    { t: 'line', x1: cx + px, y1: py, x2: cx + px - pata, y2: py },
+    { t: 'line', x1: cx - px, y1: py, x2: cx - px + pata, y2: py },
+  ];
+}
+
+/** Camino SVG (d) de una primitiva arc, escalada por k. */
+export function arcoSVG(pr, k = 1) {
+  const x1 = pr.cx + pr.r * Math.cos(pr.a0), y1 = pr.cy + pr.r * Math.sin(pr.a0);
+  const a1 = pr.a0 + pr.delta;
+  const x2 = pr.cx + pr.r * Math.cos(a1), y2 = pr.cy + pr.r * Math.sin(a1);
+  const n = (v) => Math.round(v * k * 100) / 100;
+  return `M ${n(x1)} ${n(y1)} A ${n(pr.r)} ${n(pr.r)} 0 ${Math.abs(pr.delta) > Math.PI ? 1 : 0} ${pr.delta > 0 ? 1 : 0} ${n(x2)} ${n(y2)}`;
+}
+
+/**
+ * Canos (conductos) por circuito: arbol de expansion minima desde el tablero
+ * (o desde la primera boca si no hay tablero), con tramos ortogonales.
+ * Devuelve [{circuito, color, tramos:[[{x,y},...]], largo}] (largo en cm).
+ */
+export function canos(p) {
+  const out = [];
+  p.circuitos.forEach((c, idx) => {
+    const pts = p.puntos.filter((q) => q.circuito === c.id);
+    if (!pts.length) return;
+    const nodos = pts.map((q) => ({ x: q.x, y: q.y }));
+    const raiz = p.tablero ? { x: p.tablero.x, y: p.tablero.y } : nodos.shift();
+    const dentro = [raiz];
+    const tramos = [];
+    let largo = 0;
+    const man = (a, b) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
+    while (nodos.length) {
+      let mejor = null;
+      nodos.forEach((n, i) => dentro.forEach((d) => { const m = man(n, d); if (!mejor || m < mejor.m) mejor = { i, d, m }; }));
+      const n = nodos.splice(mejor.i, 1)[0];
+      const a = mejor.d;
+      const esquina = idx % 2 ? { x: a.x, y: n.y } : { x: n.x, y: a.y };
+      tramos.push([a, esquina, n]);
+      largo += mejor.m;
+      dentro.push(n);
+    }
+    out.push({ circuito: c.id, color: c.color, nombre: c.nombre, tramos, largo });
+  });
+  return out;
+}
+
 export function simbolo(tipo) {
   const sq = (h) => [
     { t: 'line', x1: -h, y1: -h, x2: h, y2: -h }, { t: 'line', x1: h, y1: -h, x2: h, y2: h },
@@ -85,9 +136,11 @@ export function simbolo(tipo) {
     case 'interruptor':
       return [{ t: 'circle', x: 0, y: 0, r: 5 }, { t: 'line', x1: 4, y1: -4, x2: 15, y2: -15 }, { t: 'line', x1: 15, y1: -15, x2: 20, y2: -12 }];
     case 'toma1':
-      return [{ t: 'circle', x: 0, y: 0, r: 9 }, { t: 'line', x1: -9, y1: 0, x2: 9, y2: 0 }];
+      return omega(0, 8, 4.5);
     case 'toma2':
-      return [{ t: 'circle', x: 0, y: 0, r: 9 }, { t: 'line', x1: -9, y1: -3.5, x2: 9, y2: -3.5 }, { t: 'line', x1: -9, y1: 3.5, x2: 9, y2: 3.5 }];
+      return [...omega(-6.5, 5.5, 2.5), ...omega(6.5, 5.5, 2.5)];
+    case 'tablero':
+      return [...sq(12), { t: 'line', x1: -12, y1: -4, x2: 12, y2: -4 }, { t: 'text', x: 0, y: 5, h: 7, s: 'TP' }];
     case 'aire':
       return [...sq(10), { t: 'text', x: 0, y: 0, h: 8, s: 'AA' }];
     case 'cocina':

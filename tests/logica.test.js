@@ -5,6 +5,7 @@ import { proyectoEjemplo, nuevoProyecto, sincronizarAmbientes } from '../js/mode
 import { cuadroDeCargas } from '../js/loads.js';
 import { revisarProyecto } from '../js/validator.js';
 import { generarDXF } from '../js/dxf.js';
+import { canos, simbolo } from '../js/plano.js';
 import { generarSVGPagina } from '../js/print.js';
 
 const muro = (x1, y1, x2, y2) => ({ id: `${x1},${y1},${x2},${y2}`, x1, y1, x2, y2, esp: 15 });
@@ -106,4 +107,22 @@ test('PDF: página SVG con rótulo', () => {
   const pag = generarSVGPagina(p, sincronizarAmbientes(p), 50, new Date('2025-01-02'));
   assert.ok(pag.svg.includes('1:50'));
   assert.ok(pag.svg.includes(p.nombre));
+});
+
+test('canos: un arbol por circuito desde el tablero', () => {
+  const p = proyectoEjemplo();
+  const cs = canos(p);
+  assert.equal(cs.length, p.circuitos.length);
+  for (const c of cs) {
+    const n = p.puntos.filter((q) => q.circuito === c.circuito).length;
+    assert.equal(c.tramos.length, n);
+    assert.ok(c.largo > 0);
+    assert.deepEqual(c.tramos[0][0], p.tablero);
+  }
+});
+
+test('tomacorriente se dibuja como omega (arco + patas)', () => {
+  const s = simbolo('toma1');
+  assert.equal(s.filter((x) => x.t === 'arc').length, 1);
+  assert.equal(simbolo('toma2').filter((x) => x.t === 'arc').length, 2);
 });

@@ -1,5 +1,5 @@
 // Dibujo en Canvas 2D y pruebas de impacto (hit-testing).
-import { dirMuro, tramosMuro, primitivasAbertura, simbolo, cotaMuro, puntoEnMuro, ESPESOR, intervaloAbertura } from './plano.js';
+import { canos, dirMuro, tramosMuro, primitivasAbertura, simbolo, cotaMuro, puntoEnMuro, ESPESOR, intervaloAbertura } from './plano.js';
 import { projectOnSegment, pointInPolygon } from './geometry.js';
 import { nombreAmbiente } from './rules.js';
 
@@ -112,6 +112,23 @@ export function dibujar(ctx, W, H, e) {
 
   // Puntos eléctricos
   const esc = Math.max(1, 1.4 / v.z);
+  // Canos de cada circuito
+  ctx.save();
+  ctx.lineWidth = 2.2 / v.z; ctx.lineJoin = 'round'; ctx.setLineDash([9 / v.z, 4 / v.z]);
+  for (const k of canos(p)) {
+    ctx.strokeStyle = k.color; ctx.globalAlpha = 0.9; ctx.beginPath();
+    for (const tr of k.tramos) { ctx.moveTo(tr[0].x, tr[0].y); for (let i = 1; i < tr.length; i++) ctx.lineTo(tr[i].x, tr[i].y); }
+    ctx.stroke();
+  }
+  ctx.restore();
+  if (p.tablero) {
+    ctx.strokeStyle = '#ffd400'; ctx.lineWidth = 2 / v.z; ctx.beginPath();
+    for (const pr of simbolo('tablero')) if (pr.t !== 'text') prim(ctx, pr, esc, p.tablero.x, p.tablero.y);
+    ctx.stroke();
+    ctx.fillStyle = '#ffd400'; ctx.font = `bold ${7 * esc}px system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('TP', p.tablero.x, p.tablero.y + 5 * esc);
+    ctx.font = `px system-ui, sans-serif`;
+  }
   for (const q of p.puntos) {
     const c = p.circuitos.find((k) => k.id === q.circuito);
     const color = c ? c.color : '#ff3d3d';
@@ -166,6 +183,7 @@ export function dibujar(ctx, W, H, e) {
 
 /** Elemento bajo (wx,wy). tol en cm. Prioridad: punto, abertura, muro, ambiente. */
 export function elementoEn(p, derivados, wx, wy, tol) {
+  if (p.tablero && Math.hypot(p.tablero.x - wx, p.tablero.y - wy) <= 14 + tol) return { tipo: 'tablero', id: 'tablero' };
   const P = { x: wx, y: wy };
   let mejor = null;
   for (const q of p.puntos) {

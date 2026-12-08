@@ -61,3 +61,10 @@ node --test tests/
 ## Publicar en GitHub Pages
 En *Settings -> Pages* elegi la rama `main` y la carpeta raiz (`/`); la app queda en `https://<usuario>.github.io/<repo>/`. Todas las rutas son relativas.
 
+
+## Símbolo Ω, tablero y caños
+
+- Los tomacorrientes se dibujan con el símbolo Ω (doble Ω para tomas dobles).
+- Herramienta **Tablero**: ubica el tablero principal (TP); se puede arrastrar.
+- Los caños de cada circuito se trazan automáticamente (líneas punteadas del color del circuito, ortogonales desde el tablero). Son esquemáticos: no esquivan muros. Salen también en PDF y DXF (capa ELECTRICO).
+

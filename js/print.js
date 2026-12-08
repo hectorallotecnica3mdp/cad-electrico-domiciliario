@@ -1,5 +1,5 @@
 // Exportación a PDF a escala: genera páginas A4 (SVG en mm) para imprimir / "Guardar como PDF".
-import { dirMuro, tramosMuro, primitivasAbertura, simbolo, cotaMuro, puntoEnMuro, ESPESOR } from './plano.js';
+import { arcoSVG, canos, dirMuro, tramosMuro, primitivasAbertura, simbolo, cotaMuro, puntoEnMuro, ESPESOR } from './plano.js';
 import { bbox } from './geometry.js';
 import { nombreAmbiente, gradoPorSuperficie } from './rules.js';
 
@@ -83,11 +83,20 @@ export function generarSVGPagina(p, derivados, escala, ahora = new Date()) {
     if (ang > 90 || ang < -90) ang += 180;
     out.push(`<text x="${X(c.x)}" y="${Y(c.y)}" font-size="2.4" text-anchor="middle" dominant-baseline="middle" transform="rotate(${n2(ang)} ${X(c.x)} ${Y(c.y)})" fill="#000">${esc(c.texto)}</text>`);
   }
+  for (const c of canos(p)) {
+    const d = c.tramos.map((tr) => 'M' + tr.map((q) => `${X(q.x)} ${Y(q.y)}`).join(' L')).join(' ');
+    out.push(`<path d="${d}" fill="none" stroke="#000" stroke-width="0.2" stroke-dasharray="1.2 0.6"/>`);
+  }
+  if (p.tablero) {
+    const g = simbolo('tablero').filter((pr) => pr.t === 'line').map((pr) => `<line x1="${n2(pr.x1 * k)}" y1="${n2(pr.y1 * k)}" x2="${n2(pr.x2 * k)}" y2="${n2(pr.y2 * k)}"/>`).join('');
+    out.push(`<g transform="translate(${X(p.tablero.x)} ${Y(p.tablero.y)})" stroke="#000" stroke-width="0.3" fill="none">${g}<text x="0" y="${n2(5 * k)}" font-size="${n2(7 * k)}" text-anchor="middle" dominant-baseline="middle" fill="#000" stroke="none">TP</text></g>`);
+  }
   for (const q of p.puntos) {
     const cx = X(q.x), cy = Y(q.y);
     const g = [];
     for (const pr of simbolo(q.tipo)) {
       if (pr.t === 'line') g.push(`<line x1="${n2(pr.x1 * k)}" y1="${n2(pr.y1 * k)}" x2="${n2(pr.x2 * k)}" y2="${n2(pr.y2 * k)}"/>`);
+      else if (pr.t === 'arc') g.push(`<path d="${arcoSVG(pr, k)}"/>`);
       else if (pr.t === 'circle') g.push(`<circle cx="${n2(pr.x * k)}" cy="${n2(pr.y * k)}" r="${n2(pr.r * k)}"/>`);
       else if (pr.t === 'text') g.push(`<text x="${n2(pr.x * k)}" y="${n2(pr.y * k)}" font-size="${n2(pr.h * k)}" text-anchor="middle" dominant-baseline="middle" fill="#000" stroke="none">${esc(pr.s)}</text>`);
     }
