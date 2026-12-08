@@ -96,11 +96,21 @@ export function arcoSVG(pr, k = 1) {
 
 /**
  * Canos (conductos) por circuito: arbol de expansion minima desde el tablero
- * (o desde la primera boca si no hay tablero), con tramos ortogonales.
+ * (o desde la primera boca si no hay tablero), con tramos curvos (cada circuito con su propio carril para no superponerse).
  * Devuelve [{circuito, color, tramos:[[{x,y},...]], largo}] (largo en cm).
  */
 export function canos(p) {
   const out = [];
+  const nc = p.circuitos.length;
+  const curva = (a, e, n) => {
+    const hacia = (from, to, r) => { const d = Math.hypot(to.x - from.x, to.y - from.y) || 1; const f = Math.min(0.5, r / d); return { x: from.x + (to.x - from.x) * f, y: from.y + (to.y - from.y) * f }; };
+    const m1 = hacia(e, a, 45), m2 = hacia(e, n, 45);
+    const pts = [a];
+    const S = 10;
+    for (let i = 0; i <= S; i++) { const u = i / S, w = 1 - u; pts.push({ x: w * w * m1.x + 2 * w * u * e.x + u * u * m2.x, y: w * w * m1.y + 2 * w * u * e.y + u * u * m2.y }); }
+    pts.push(n);
+    return pts;
+  };
   p.circuitos.forEach((c, idx) => {
     const pts = p.puntos.filter((q) => q.circuito === c.id);
     if (!pts.length) return;
@@ -115,8 +125,9 @@ export function canos(p) {
       nodos.forEach((n, i) => dentro.forEach((d) => { const m = man(n, d); if (!mejor || m < mejor.m) mejor = { i, d, m }; }));
       const n = nodos.splice(mejor.i, 1)[0];
       const a = mejor.d;
-      const esquina = idx % 2 ? { x: a.x, y: n.y } : { x: n.x, y: a.y };
-      tramos.push([a, esquina, n]);
+      const off = (idx - (nc - 1) / 2) * 7;
+      const esquina = idx % 2 ? { x: a.x + off, y: n.y + off } : { x: n.x + off, y: a.y + off };
+      tramos.push(curva(a, esquina, n));
       largo += mejor.m;
       dentro.push(n);
     }

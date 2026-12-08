@@ -1,50 +1,50 @@
-Ôªø# CAD el√©ctrico domiciliario (AEA 90364)
+# CAD elÈctrico domiciliario (AEA 90364)
 
-Mini‚ÄëCAD web para dibujar una vivienda y proyectar su instalaci√≥n el√©ctrica domiciliaria en Argentina, siguiendo la reglamentaci√≥n **AEA 90364** (parte 7‚Äë770 / 7‚Äë771). Pensado para **aprender**: dibuj√°s muros, la app reconoce los ambientes, ubic√°s bocas y tomas, y "el maestro" revisa qu√© le falta al proyecto.
+Mini-CAD web para dibujar una vivienda y proyectar su instalaciÛn elÈctrica domiciliaria en Argentina, siguiendo la reglamentaciÛn **AEA 90364** (parte 7-770 / 7-771). Pensado para **aprender**: dibuj·s muros, la app reconoce los ambientes, ubic·s bocas y tomas, y "el maestro" revisa quÈ le falta al proyecto.
 
-> ‚ö†Ô∏è **Herramienta de aprendizaje.** No reemplaza el proyecto, el c√°lculo ni la direcci√≥n de un instalador/t√©cnico matriculado. Los valores de la norma se tomaron de fuentes secundarias (ver m√°s abajo); verific√° siempre contra la edici√≥n vigente de la AEA.
+> ?? **Herramienta de aprendizaje.** No reemplaza el proyecto, el c·lculo ni la direcciÛn de un instalador/tÈcnico matriculado. Los valores de la norma se tomaron de fuentes secundarias (ver m·s abajo); verific· siempre contra la ediciÛn vigente de la AEA.
 
-App est√°tica: HTML + JavaScript vanilla (m√≥dulos ES) + Canvas. **Sin build ni dependencias.** Funciona en celular (t√°ctil) y PC.
+App est·tica: HTML + JavaScript vanilla (mÛdulos ES) + Canvas. **Sin build ni dependencias.** Funciona en celular (t·ctil) y PC.
 
 ## Uso
 
-Abr√≠ `index.html` servido por HTTP (los m√≥dulos ES no cargan desde `file://`):
+AbrÌ `index.html` servido por HTTP (los mÛdulos ES no cargan desde `file://`):
 
 ```bash
 python -m http.server 8000   # o: npx serve .
-# ‚Üí http://localhost:8000
+# ? http://localhost:8000
 ```
 
-Al abrir por primera vez se carga un **departamento de ejemplo** (54 m¬≤, conforme). El proyecto se guarda solo en `localStorage`.
+Al abrir por primera vez se carga un **departamento de ejemplo** (54 m≤, conforme). El proyecto se guarda solo en `localStorage`.
 
 ### Herramientas (barra inferior)
 
-| Herramienta | Atajo | Qu√© hace |
+| Herramienta | Atajo | QuÈ hace |
 |---|---|---|
 | Elegir | `V` | Seleccionar/editar; arrastrar puntos, aberturas y extremos de muro; arrastrar el fondo mueve la vista |
-| Muro | `M` | Tocar para iniciar, tocar para terminar (encadena). Escrib√≠ la **medida exacta en cm** y eleg√≠ la direcci√≥n con las flechas (o `Enter`) |
+| Muro | `M` | Tocar para iniciar, tocar para terminar (encadena). EscribÌ la **medida exacta en cm** y elegÌ la direcciÛn con las flechas (o `Enter`) |
 | Puerta / Ventana | `P` / `W` | Tocar un muro; el ancho se elige en el panel |
-| El√©ctrico | `E` | Elegir tipo (luz, interruptor, toma simple/doble, aire acond., cocina/horno), circuito y tocar el plano |
+| ElÈctrico | `E` | Elegir tipo (luz, interruptor, toma simple/doble, aire acond., cocina/horno), circuito y tocar el plano |
 | Borrar | `B` | Tocar el elemento |
-| Maestro | | Revisi√≥n seg√∫n AEA; bot√≥n **Corregir** lleva al problema |
+| Maestro | | RevisiÛn seg˙n AEA; botÛn **Corregir** lleva al problema |
 
-Otros: pellizco para zoom, rueda del mouse, `+`/`-`, `F` encuadrar, `Ctrl+Z`/`Ctrl+Y`, `Supr`, `Esc`, espacio o bot√≥n derecho/central para mover la vista.
+Otros: pellizco para zoom, rueda del mouse, `+`/`-`, `F` encuadrar, `Ctrl+Z`/`Ctrl+Y`, `Supr`, `Esc`, espacio o botÛn derecho/central para mover la vista.
 
-Cuando un recinto se cierra aparece **"¬øQu√© pieza es?"** y se rotulan m¬≤ y per√≠metro (medidos al eje de los muros).
+Cuando un recinto se cierra aparece **"øQuÈ pieza es?"** y se rotulan m≤ y perÌmetro (medidos al eje de los muros).
 
-### Men√∫ ‚ò∞
-Cuadro de cargas ¬∑ Circuitos ¬∑ Ajustes (diferencial, puesta a tierra, paso de grilla) ¬∑ **Exportar PDF** ¬∑ **Exportar DXF** ¬∑ Exportar/Importar JSON ¬∑ Cargar ejemplo ¬∑ Proyecto nuevo.
+### Men˙ ?
+Cuadro de cargas ∑ Circuitos ∑ Ajustes (diferencial, puesta a tierra, paso de grilla) ∑ **Exportar PDF** ∑ **Exportar DXF** ∑ Exportar/Importar JSON ∑ Cargar ejemplo ∑ Proyecto nuevo.
 
-- **PDF**: A4 a escala elegible (1:20 ‚Ä¶ 1:200) con r√≥tulo (proyecto, fecha, superficie, escala) y segunda hoja con el cuadro de cargas. Usa el di√°logo de impresi√≥n del navegador ‚Üí "Guardar como PDF" (desactiv√° encabezados y us√° escala 100 %).
-- **DXF**: formato R12 generado a mano, unidades en **cm**, capas `MUROS`, `PUERTAS`, `VENTANAS`, `ELECTRICO`, `COTAS`, `TEXTO`. Validado ley√©ndolo con `ezdxf`.
+- **PDF**: A4 a escala elegible (1:20 Ö 1:200) con rÛtulo (proyecto, fecha, superficie, escala) y segunda hoja con el cuadro de cargas. Usa el di·logo de impresiÛn del navegador ? "Guardar como PDF" (desactiv· encabezados y us· escala 100 %).
+- **DXF**: formato R12 generado a mano, unidades en **cm**, capas `MUROS`, `PUERTAS`, `VENTANAS`, `ELECTRICO`, `COTAS`, `TEXTO`. Validado leyÈndolo con `ezdxf`.
 
 ## Reglas de la norma: `js/rules.js`
-Todas las cifras (grados de electrificaci√≥n, circuitos m√≠nimos, puntos m√≠nimos por ambiente, m√°x. 15 bocas por circuito, protecciones y secciones, demanda por circuito, simultaneidad) est√°n en `js/rules.js` con comentarios de referencia (art√≠culo/tabla). Cada valor se marca `[fuente]` o `[aproximado]`. Pod√©s editarlo para adaptarlo a otra edici√≥n de la norma; los tests de `cad/tests` te avisan si algo se rompe.
+Todas las cifras (grados de electrificaciÛn, circuitos mÌnimos, puntos mÌnimos por ambiente, m·x. 15 bocas por circuito, protecciones y secciones, demanda por circuito, simultaneidad) est·n en `js/rules.js` con comentarios de referencia (artÌculo/tabla). Cada valor se marca `[fuente]` o `[aproximado]`. PodÈs editarlo para adaptarlo a otra ediciÛn de la norma; los tests de `cad/tests` te avisan si algo se rompe.
 
-**Fuentes y l√≠mites:** no se pudo acceder al texto oficial pago de la AEA; las cifras provienen de material t√©cnico secundario que cita AEA 90364‚Äë7‚Äë770 (ed. 2017) y 7‚Äë771. Los valores marcados `[aproximado]` (p. ej. factores de simultaneidad, potencia t√≠pica de tomas especiales, l√≠mite de 7 kVA monof√°sico) deben confirmarse. No se modelan vol√∫menes de ba√±o, secciones por longitud/ca√≠da de tensi√≥n ni c√°lculo de cortocircuito.
+**Fuentes y lÌmites:** no se pudo acceder al texto oficial pago de la AEA; las cifras provienen de material tÈcnico secundario que cita AEA 90364-7-770 (ed. 2017) y 7-771. Los valores marcados `[aproximado]` (p. ej. factores de simultaneidad, potencia tÌpica de tomas especiales, lÌmite de 7 kVA monof·sico) deben confirmarse. No se modelan vol˙menes de baÒo, secciones por longitud/caÌda de tensiÛn ni c·lculo de cortocircuito.
 
 ## Tests
-L√≥gica pura (geometr√≠a, cuadro de cargas, validador, DXF, PDF), con Node ‚â• 18, desde la ra√≠z del repo:
+LÛgica pura (geometrÌa, cuadro de cargas, validador, DXF, PDF), con Node = 18, desde la raÌz del repo:
 
 ```bash
 node --test tests/
@@ -62,9 +62,9 @@ node --test tests/
 En *Settings -> Pages* elegi la rama `main` y la carpeta raiz (`/`); la app queda en `https://<usuario>.github.io/<repo>/`. Todas las rutas son relativas.
 
 
-## S√≠mbolo Œ©, tablero y ca√±os
+## SÌmbolo O, tablero y caÒos
 
-- Los tomacorrientes se dibujan con el s√≠mbolo Œ© (doble Œ© para tomas dobles).
+- Los tomacorrientes se dibujan con el sÌmbolo O (doble O para tomas dobles).
 - Herramienta **Tablero**: ubica el tablero principal (TP); se puede arrastrar.
-- Los ca√±os de cada circuito se trazan autom√°ticamente (l√≠neas punteadas del color del circuito, ortogonales desde el tablero). Son esquem√°ticos: no esquivan muros. Salen tambi√©n en PDF y DXF (capa ELECTRICO).
+- Los caÒos de cada circuito se trazan autom·ticamente (lÌneas punteadas del color del circuito, curvas desde el tablero, cada circuito en su propio carril para no superponerse). Son esquem·ticos: no esquivan muros. Salen tambiÈn en PDF y DXF (capa ELECTRICO).
 
