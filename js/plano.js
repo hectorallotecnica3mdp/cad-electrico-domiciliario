@@ -325,7 +325,7 @@ export function simbolo(tipo) {
     case 'interruptor':
       return [{ t: 'circle', x: 0, y: 0, r: 5 }, { t: 'line', x1: 4, y1: -4, x2: 15, y2: -15 }, { t: 'line', x1: 15, y1: -15, x2: 20, y2: -12 }];
     case 'combinacion':
-      return [{ t: 'circle', x: 0, y: 0, r: 5 }, { t: 'line', x1: 4, y1: -4, x2: 15, y2: -15 }, { t: 'line', x1: 15, y1: -15, x2: 20, y2: -12 }, { t: 'line', x1: -4, y1: -4, x2: -15, y2: -15 }, { t: 'line', x1: -15, y1: -15, x2: -20, y2: -12 }];
+      return [{ t: 'circle', x: 0, y: 0, r: 5 }, { t: 'line', x1: 4, y1: -4, x2: 15, y2: -15 }, { t: 'line', x1: 15, y1: -15, x2: 20, y2: -12 }, { t: 'line', x1: -4, y1: 4, x2: -15, y2: 15 }, { t: 'line', x1: -15, y1: 15, x2: -20, y2: 12 }];
     case 'toma1':
       return omega(0, 8, 4.5);
     case 'toma2':
