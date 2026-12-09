@@ -121,6 +121,19 @@ export function dibujar(ctx, W, H, e) {
     ctx.stroke();
   }
   ctx.restore();
+  if (v.z >= 0.25) {
+    ctx.save(); ctx.font = `600 ${11 / v.z}px system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+    for (const k of canos(p)) {
+      const e = k.etiqueta; if (!e) continue;
+      const d = 7.5 / v.z;
+      for (const [txt, sg] of [[e.cables, 1], [e.cano, -1]]) {
+        ctx.save(); ctx.translate(e.x + e.up.x * d * sg, e.y + e.up.y * d * sg); ctx.rotate(e.ang);
+        ctx.lineWidth = 3 / v.z; ctx.strokeStyle = '#0d1117'; ctx.strokeText(txt, 0, 0);
+        ctx.fillStyle = k.color; ctx.fillText(txt, 0, 0); ctx.restore();
+      }
+    }
+    ctx.restore();
+  }
   if (p.tablero) {
     ctx.strokeStyle = '#ffd400'; ctx.lineWidth = 2 / v.z; ctx.beginPath();
     for (const pr of simbolo('tablero')) if (pr.t !== 'text') prim(ctx, pr, esc, p.tablero.x, p.tablero.y);

@@ -179,3 +179,12 @@ export function dimensionarCircuito(tipo, corriente) {
 }
 
 export const COLORES_CIRCUITO = ['#ffd400', '#4fc3f7', '#ff7043', '#81c784', '#ba68c8', '#f06292', '#4db6ac', '#ffb74d', '#a1887f', '#90a4ae'];
+
+// ---- Cableado y canos por defecto (editables por circuito) -----------------
+// [aproximado] Valores orientativos: seccion minima AEA 90364-7-771 (IUG 1,5 mm2; TUG/TUE 2,5 mm2) y canos corrugado/rigido usuales.
+export const CABLEADO_DEFECTO = {
+  IUG: { cables: '2 x 1,5 + PE', cano: 'RS16' },
+  TUG: { cables: '2 x 2,5 + PE', cano: 'RS19' },
+  TUE: { cables: '2 x 2,5 + PE', cano: 'RS19' },
+};
+export const TIPOS_CANO = ['RS16', 'RS19', 'RS22', 'RP16', 'RP19', 'RP22', 'RSP16'];

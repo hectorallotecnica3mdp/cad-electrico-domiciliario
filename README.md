@@ -70,3 +70,6 @@ En *Settings -> Pages* elegi la rama `main` y la carpeta raiz (`/`); la app qued
 
 
 - **Llave de combinación** (dos palancas): comanda una misma luz desde dos puntos. En los circuitos IUG los caños unen primero los centros (bocas de luz) entre sí y desde cada centro se baja a las llaves.
+
+- **Cables y caño por circuito**: en ?? Circuitos cada circuito tiene los campos *Cables* (ej. `2 x 2,5 + PE`) y *Caño* (ej. `RS16`, `RP16`, `RSP16`; se puede escribir cualquiera). Se rotulan sobre el caño (cables arriba, tipo de caño abajo) en pantalla, PDF y DXF. Los valores por defecto están en `rules.js` y son aproximados.
+- **Tomas por las paredes**: los circuitos TUG/TUE se trazan siguiendo los muros desde el tablero (no por el centro del ambiente); los IUG unen los centros y bajan a las llaves.

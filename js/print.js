@@ -86,6 +86,14 @@ export function generarSVGPagina(p, derivados, escala, ahora = new Date()) {
   for (const c of canos(p)) {
     const d = c.tramos.map((tr) => 'M' + tr.map((q) => `${X(q.x)} ${Y(q.y)}`).join(' L')).join(' ');
     out.push(`<path d="${d}" fill="none" stroke="#000" stroke-width="0.2" stroke-dasharray="1.2 0.6"/>`);
+    const e = c.etiqueta;
+    if (e) {
+      const gr = n2((e.ang * 180) / Math.PI), off = 1.6 / k;
+      for (const [txt, sg] of [[e.cables, 1], [e.cano, -1]]) {
+        const tx = X(e.x + e.up.x * off * sg), ty = Y(e.y + e.up.y * off * sg);
+        out.push(`<text x="${tx}" y="${ty}" font-size="1.9" text-anchor="middle" dominant-baseline="middle" transform="rotate(${gr} ${tx} ${ty})" fill="#000">${esc(txt)}</text>`);
+      }
+    }
   }
   if (p.tablero) {
     const g = simbolo('tablero').filter((pr) => pr.t === 'line').map((pr) => `<line x1="${n2(pr.x1 * k)}" y1="${n2(pr.y1 * k)}" x2="${n2(pr.x2 * k)}" y2="${n2(pr.y2 * k)}"/>`).join('');

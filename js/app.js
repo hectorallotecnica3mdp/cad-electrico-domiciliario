@@ -4,7 +4,7 @@ import { dist, wallLength, nearestWall, projectOnSegment, bbox, TOL } from './ge
 import { dirMuro, ESPESOR, simbolo, arcoSVG } from './plano.js';
 import { dibujar, elementoEn, aMundo } from './render.js';
 import {
-  TIPOS_AMBIENTE, nombreAmbiente, TIPOS_PUNTO, COLORES_CIRCUITO, TIPOS_CIRCUITO, GRADOS,
+  TIPOS_AMBIENTE, nombreAmbiente, TIPOS_PUNTO, TIPOS_CANO, CABLEADO_DEFECTO, COLORES_CIRCUITO, TIPOS_CIRCUITO, GRADOS,
 } from './rules.js';
 import { cuadroDeCargas } from './loads.js';
 import { revisarProyecto } from './validator.js';
@@ -705,13 +705,15 @@ function renderCircuitos() {
     const n = p.puntos.filter((q) => q.circuito === c.id).length;
     return `<div class="circ" data-id="${c.id}"><input type="color" value="${c.color}" data-f="color" aria-label="Color">
       <input type="text" value="${esc(c.nombre)}" data-f="nombre" maxlength="30" aria-label="Nombre">
-      <span class="ayuda">${c.tipo} · ${n} pt.</span><button class="btn peligro" data-f="borrar" aria-label="Borrar circuito">✕</button></div>`;
-  }).join('') || '<p class="ayuda">Sin circuitos.</p>';
+      <span class="ayuda">${c.tipo} · ${n} pt.</span><button class="btn peligro" data-f="borrar" aria-label="Borrar circuito">✕</button>
+      <label class="cab">Cables<input type="text" value="${esc(c.cables || '')}" placeholder="${esc(CABLEADO_DEFECTO[c.tipo].cables)}" data-f="cables" maxlength="30"></label>
+      <label class="cab">Caño<input type="text" list="listaCanos" value="${esc(c.cano || '')}" placeholder="${esc(CABLEADO_DEFECTO[c.tipo].cano)}" data-f="cano" maxlength="12"></label></div>`;
+  }).join('') + (p.circuitos.length ? `<datalist id="listaCanos">${TIPOS_CANO.map((t) => `<option value="${t}">`).join('')}</datalist>` : '<p class="ayuda">Sin circuitos.</p>');
 }
 $('#circuitosHtml').addEventListener('change', (e) => {
   const row = e.target.closest('.circ'); if (!row) return;
   const f = e.target.dataset.f;
-  modelo.mutar((p) => { const c = p.circuitos.find((x) => x.id === row.dataset.id); if (c && (f === 'color' || f === 'nombre')) c[f] = e.target.value.trim() || c[f]; });
+  modelo.mutar((p) => { const c = p.circuitos.find((x) => x.id === row.dataset.id); if (!c) return; if (f === 'color' || f === 'nombre') c[f] = e.target.value.trim() || c[f]; else if (f === 'cables' || f === 'cano') { const v = e.target.value.trim(); if (v) c[f] = v; else delete c[f]; } });
 });
 $('#circuitosHtml').addEventListener('click', (e) => {
   const b = e.target.closest('button[data-f="borrar"]'); if (!b) return;

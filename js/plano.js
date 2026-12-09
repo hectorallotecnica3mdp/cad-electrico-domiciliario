@@ -1,6 +1,7 @@
 // Geometría de dibujo compartida por el lienzo, el DXF y la impresión.
 // Todo en centímetros, sistema de pantalla (y hacia abajo).
 import { wallLength } from './geometry.js';
+import { CABLEADO_DEFECTO } from './rules.js';
 
 export const ESPESOR = 15;
 
@@ -94,10 +95,132 @@ export function arcoSVG(pr, k = 1) {
   return `M ${n(x1)} ${n(y1)} A ${n(pr.r)} ${n(pr.r)} 0 ${Math.abs(pr.delta) > Math.PI ? 1 : 0} ${pr.delta > 0 ? 1 : 0} ${n(x2)} ${n(y2)}`;
 }
 
+const LANE = 3.5; // separacion entre carriles de circuitos distintos (cm)
+
+function grafoParedes(muros, puntos) {
+  const nodos = [], idx = new Map();
+  const nodo = (x, y) => {
+    const k = `${Math.round(x * 2)},${Math.round(y * 2)}`;
+    if (!idx.has(k)) { idx.set(k, nodos.length); nodos.push({ x, y, ady: [] }); }
+    return idx.get(k);
+  };
+  const proy = (m, q) => {
+    const { L, u } = dirMuro(m);
+    const s = Math.max(0, Math.min(L, (q.x - m.x1) * u.x + (q.y - m.y1) * u.y));
+    const x = m.x1 + u.x * s, y = m.y1 + u.y * s;
+    return { s, x, y, d: Math.hypot(q.x - x, q.y - y) };
+  };
+  const sobre = muros.map(() => []);
+  muros.forEach((m, i) => {
+    const { L } = dirMuro(m);
+    sobre[i].push({ s: 0, n: nodo(m.x1, m.y1) }, { s: L, n: nodo(m.x2, m.y2) });
+  });
+  // Encuentros en T: el extremo de un muro apoyado en el medio de otro.
+  muros.forEach((m, i) => muros.forEach((o, j) => {
+    if (i === j) return;
+    for (const [x, y] of [[o.x1, o.y1], [o.x2, o.y2]]) {
+      const r = proy(m, { x, y });
+      if (r.d < 1.5 && r.s > 1.5 && r.s < dirMuro(m).L - 1.5) sobre[i].push({ s: r.s, n: nodo(x, y) });
+    }
+  }));
+  const asign = new Map();
+  for (const q of puntos) {
+    let b = null;
+    muros.forEach((m, i) => { const r = proy(m, q); if (!b || r.d < b.r.d) b = { i, r }; });
+    const n = nodo(b.r.x, b.r.y);
+    sobre[b.i].push({ s: b.r.s, n });
+    asign.set(q, n);
+  }
+  sobre.forEach((lst) => {
+    lst.sort((a, b) => a.s - b.s);
+    for (let k = 1; k < lst.length; k++) {
+      const a = lst[k - 1].n, b = lst[k].n;
+      if (a === b) continue;
+      const d = Math.hypot(nodos[a].x - nodos[b].x, nodos[a].y - nodos[b].y);
+      nodos[a].ady.push([b, d]); nodos[b].ady.push([a, d]);
+    }
+  });
+  return { nodos, asign };
+}
+
+/** Camino minimo por las paredes desde cualquier nodo de `fuentes` hasta `destino`. */
+function caminoPared(g, fuentes, destino) {
+  const n = g.nodos.length;
+  const dist = new Array(n).fill(Infinity), prev = new Array(n).fill(-1), hecho = new Array(n).fill(false);
+  fuentes.forEach((s) => { dist[s] = 0; });
+  for (;;) {
+    let u = -1;
+    for (let i = 0; i < n; i++) if (!hecho[i] && dist[i] < Infinity && (u < 0 || dist[i] < dist[u])) u = i;
+    if (u < 0) return null;
+    if (u === destino) break;
+    hecho[u] = true;
+    for (const [v, d] of g.nodos[u].ady) if (dist[u] + d < dist[v]) { dist[v] = dist[u] + d; prev[v] = u; }
+  }
+  const path = [];
+  for (let v = destino; v !== -1; v = prev[v]) path.push(v);
+  return { path: path.reverse(), d: dist[destino] };
+}
+
+/** Desplaza una poligonal lateralmente `off` cm (esquinas con inglete). */
+function desplazar(pts, off) {
+  if (pts.length < 2 || !off) return pts.map((q) => ({ x: q.x, y: q.y }));
+  const nor = [];
+  for (let i = 1; i < pts.length; i++) {
+    const dx = pts[i].x - pts[i - 1].x, dy = pts[i].y - pts[i - 1].y, l = Math.hypot(dx, dy) || 1;
+    nor.push({ x: -dy / l, y: dx / l });
+  }
+  return pts.map((q, i) => {
+    const a = nor[Math.max(0, i - 1)], b = nor[Math.min(nor.length - 1, i)];
+    const den = 1 + a.x * b.x + a.y * b.y;
+    const m = den > 0.2 ? { x: (a.x + b.x) / den, y: (a.y + b.y) / den } : a;
+    return { x: q.x + m.x * off, y: q.y + m.y * off };
+  });
+}
+
+/** Redondea las esquinas de una poligonal con curvas suaves de radio r. */
+function redondear(pts, r = 14) {
+  if (pts.length < 3) return pts;
+  const out = [pts[0]];
+  for (let i = 1; i < pts.length - 1; i++) {
+    const a = pts[i - 1], b = pts[i], c = pts[i + 1];
+    const d1 = Math.hypot(a.x - b.x, a.y - b.y) || 1, d2 = Math.hypot(c.x - b.x, c.y - b.y) || 1;
+    const r1 = Math.min(r, d1 / 2), r2 = Math.min(r, d2 / 2);
+    const p1 = { x: b.x + (a.x - b.x) / d1 * r1, y: b.y + (a.y - b.y) / d1 * r1 };
+    const p2 = { x: b.x + (c.x - b.x) / d2 * r2, y: b.y + (c.y - b.y) / d2 * r2 };
+    for (let k = 0; k <= 6; k++) {
+      const u = k / 6, w = 1 - u;
+      out.push({ x: w * w * p1.x + 2 * w * u * b.x + u * u * p2.x, y: w * w * p1.y + 2 * w * u * b.y + u * u * p2.y });
+    }
+  }
+  out.push(pts[pts.length - 1]);
+  return out;
+}
+
+const largoPoli = (pts) => pts.reduce((s, q, i) => (i ? s + Math.hypot(q.x - pts[i - 1].x, q.y - pts[i - 1].y) : 0), 0);
+
+/** Punto a distancia `s` a lo largo de la poligonal. */
+function puntoA(pts, s) {
+  let acc = 0;
+  for (let i = 1; i < pts.length; i++) {
+    const l = Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
+    if (acc + l >= s && l > 0) { const f = (s - acc) / l; return { x: pts[i - 1].x + (pts[i].x - pts[i - 1].x) * f, y: pts[i - 1].y + (pts[i].y - pts[i - 1].y) * f }; }
+    acc += l;
+  }
+  return pts[pts.length - 1];
+}
+
+/** Cableado del circuito: texto de conductores y tipo de cano (editables, con valores por defecto). */
+export function cableadoCircuito(c) {
+  const d = CABLEADO_DEFECTO[c.tipo] || CABLEADO_DEFECTO.IUG;
+  return { cables: (c.cables || '').trim() || d.cables, cano: (c.cano || '').trim() || d.cano };
+}
+
 /**
- * Canos (conductos) por circuito: arbol de expansion minima desde el tablero
- * (o desde la primera boca si no hay tablero), con tramos curvos (cada circuito con su propio carril para no superponerse).
- * Devuelve [{circuito, color, tramos:[[{x,y},...]], largo}] (largo en cm).
+ * Canos (conductos) por circuito, con curvas suaves y un carril propio por circuito.
+ *  - IUG: primero se conectan los centros (bocas de luz) entre si y desde cada centro se baja a las llaves.
+ *  - TUG/TUE (tomas): van por las paredes (no por el centro ni por el techo), siguiendo los muros desde el tablero.
+ * Devuelve [{circuito, color, nombre, tramos:[[{x,y},...]], largo, etiqueta}] (largo en cm).
+ * etiqueta = {x, y, ang, up, cables, cano}: punto medio del tramo mas largo, angulo legible y normal "hacia arriba".
  */
 export function canos(p) {
   const out = [];
@@ -111,39 +234,82 @@ export function canos(p) {
     pts.push(n);
     return pts;
   };
+  const todos = p.puntos.filter((q) => q.circuito && p.circuitos.some((c) => c.id === q.circuito));
+  const porPared = (p.muros || []).length > 0;
+  const g = porPared ? grafoParedes(p.muros, [...todos.filter((q) => (p.circuitos.find((c) => c.id === q.circuito) || {}).tipo !== 'IUG'), ...(p.tablero ? [p.tablero] : [])]) : null;
+  const usadas = [];
   p.circuitos.forEach((c, idx) => {
     const pts = p.puntos.filter((q) => q.circuito === c.id);
     if (!pts.length) return;
-    const esLlave = (q) => q.tipo === 'interruptor' || q.tipo === 'combinacion';
-    const centros = pts.filter((q) => !esLlave(q)), llaves = pts.filter(esLlave);
-    const porCentros = c.tipo === 'IUG' && centros.length > 0;
-    const nodos = (porCentros ? centros : pts).map((q) => ({ x: q.x, y: q.y }));
-    const raiz = p.tablero ? { x: p.tablero.x, y: p.tablero.y } : nodos.shift();
-    const dentro = [raiz];
+    const off = (idx - (nc - 1) / 2) * LANE;
+    const man = (a, b) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
     const tramos = [];
     let largo = 0;
-    const man = (a, b) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
-    while (nodos.length) {
-      let mejor = null;
-      nodos.forEach((n, i) => dentro.forEach((d) => { const m = man(n, d); if (!mejor || m < mejor.m) mejor = { i, d, m }; }));
-      const n = nodos.splice(mejor.i, 1)[0];
-      const a = mejor.d;
-      const off = (idx - (nc - 1) / 2) * 7;
-      const esquina = idx % 2 ? { x: a.x + off, y: n.y + off } : { x: n.x + off, y: a.y + off };
-      tramos.push(curva(a, esquina, n));
-      largo += mejor.m;
-      dentro.push(n);
-    }
-    if (porCentros) {
-      for (const l of llaves) {
-        let b = null;
-        centros.forEach((z) => { const m = man(l, z); if (!b || m < b.m) b = { z, m }; });
-        const esquina = idx % 2 ? { x: b.z.x + (idx - (nc - 1) / 2) * 7, y: l.y } : { x: l.x, y: b.z.y + (idx - (nc - 1) / 2) * 7 };
-        tramos.push(curva({ x: b.z.x, y: b.z.y }, esquina, { x: l.x, y: l.y }));
-        largo += b.m;
+    if (c.tipo !== 'IUG' && g) {
+      const resto = [...pts];
+      const arbol = new Set();
+      if (p.tablero) arbol.add(g.asign.get(p.tablero));
+      else { const q0 = resto.shift(); arbol.add(g.asign.get(q0)); }
+      while (resto.length) {
+        let mejor = null;
+        resto.forEach((q, i) => { const r = caminoPared(g, arbol, g.asign.get(q)); if (r && (!mejor || r.d < mejor.r.d)) mejor = { i, r }; });
+        if (!mejor) break;
+        const q = resto.splice(mejor.i, 1)[0];
+        const pa = mejor.r.path.map((k) => g.nodos[k]);
+        const poli = [...desplazar(pa, off), { x: q.x, y: q.y }];
+        tramos.push(redondear(poli));
+        largo += largoPoli(poli);
+        mejor.r.path.forEach((k) => arbol.add(k));
+      }
+    } else {
+      const esLlave = (q) => q.tipo === 'interruptor' || q.tipo === 'combinacion';
+      const centros = pts.filter((q) => !esLlave(q)), llaves = pts.filter(esLlave);
+      const porCentros = c.tipo === 'IUG' && centros.length > 0;
+      const nodos = (porCentros ? centros : pts).map((q) => ({ x: q.x, y: q.y }));
+      const raiz = p.tablero ? { x: p.tablero.x, y: p.tablero.y } : nodos.shift();
+      const dentro = [raiz];
+      while (nodos.length) {
+        let mejor = null;
+        nodos.forEach((n, i) => dentro.forEach((d) => { const m = man(n, d); if (!mejor || m < mejor.m) mejor = { i, d, m }; }));
+        const n = nodos.splice(mejor.i, 1)[0];
+        const a = mejor.d;
+        const esquina = idx % 2 ? { x: a.x + off * 2, y: n.y + off * 2 } : { x: n.x + off * 2, y: a.y + off * 2 };
+        tramos.push(curva(a, esquina, n));
+        largo += mejor.m;
+        dentro.push(n);
+      }
+      if (porCentros) {
+        for (const l of llaves) {
+          let b = null;
+          centros.forEach((z) => { const m = man(l, z); if (!b || m < b.m) b = { z, m }; });
+          const esquina = idx % 2 ? { x: b.z.x + off * 2, y: l.y } : { x: l.x, y: b.z.y + off * 2 };
+          tramos.push(curva({ x: b.z.x, y: b.z.y }, esquina, { x: l.x, y: l.y }));
+          largo += b.m;
+        }
       }
     }
-    out.push({ circuito: c.id, color: c.color, nombre: c.nombre, tramos, largo });
+    // Etiqueta: sobre el tramo mas largo que no choque con etiquetas de otros circuitos.
+    let etiqueta = null;
+    const cand = tramos.map((t) => ({ t, L: largoPoli(t) })).filter((o) => o.L > 25).sort((a, b) => b.L - a.L);
+    let mejorOpc = null;
+    for (const o of cand) {
+      for (const f of [0.5, 0.35, 0.65, 0.25, 0.75]) {
+        const pos = puntoA(o.t, o.L * f);
+        const malo = (usadas.some((u) => Math.hypot(u.x - pos.x, u.y - pos.y) < 110) ? 2 : 0)
+          + (p.puntos.some((q) => Math.hypot(q.x - pos.x, q.y - pos.y) < 40) || (p.tablero && Math.hypot(p.tablero.x - pos.x, p.tablero.y - pos.y) < 40) ? 1 : 0);
+        if (!mejorOpc || malo < mejorOpc.malo || (malo === mejorOpc.malo && o.L > mejorOpc.o.L)) mejorOpc = { o, f, pos, malo };
+      }
+    }
+    if (mejorOpc) {
+      const { o, f, pos } = mejorOpc;
+      const a = puntoA(o.t, Math.max(0, o.L * f - 20)), b = puntoA(o.t, Math.min(o.L, o.L * f + 20));
+      let ang = Math.atan2(b.y - a.y, b.x - a.x);
+      if (ang > Math.PI / 2 || ang <= -Math.PI / 2) ang += Math.PI;
+      ang = Math.atan2(Math.sin(ang), Math.cos(ang));
+      etiqueta = { x: pos.x, y: pos.y, ang, up: { x: Math.sin(ang), y: -Math.cos(ang) }, ...cableadoCircuito(c) };
+      usadas.push(pos);
+    }
+    out.push({ circuito: c.id, color: c.color, nombre: c.nombre, tramos, largo, etiqueta });
   });
   return out;
 }
