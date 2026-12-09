@@ -15,6 +15,7 @@ export function aMundo(v, sx, sy) { return { x: sx / v.z + v.x, y: sy / v.z + v.
 function prim(ctx, pr, esc, tx = 0, ty = 0) {
   if (pr.t === 'line') { ctx.moveTo((pr.x1) * esc + tx, pr.y1 * esc + ty); ctx.lineTo(pr.x2 * esc + tx, pr.y2 * esc + ty); }
   else if (pr.t === 'circle') { ctx.moveTo(pr.x * esc + tx + pr.r * esc, pr.y * esc + ty); ctx.arc(pr.x * esc + tx, pr.y * esc + ty, pr.r * esc, 0, Math.PI * 2); }
+  else if (pr.t === 'poly') { ctx.moveTo(pr.pts[0][0] * esc + tx, pr.pts[0][1] * esc + ty); for (const [x, y] of pr.pts.slice(1)) ctx.lineTo(x * esc + tx, y * esc + ty); ctx.closePath(); }
   else if (pr.t === 'arc') { ctx.moveTo(pr.cx * esc + tx + Math.cos(pr.a0) * pr.r * esc, pr.cy * esc + ty + Math.sin(pr.a0) * pr.r * esc); ctx.arc(pr.cx * esc + tx, pr.cy * esc + ty, pr.r * esc, pr.a0, pr.a0 + pr.delta, pr.delta < 0); }
 }
 
@@ -134,13 +135,16 @@ export function dibujar(ctx, W, H, e) {
     }
     ctx.restore();
   }
-  if (p.tablero) {
-    ctx.strokeStyle = '#ffd400'; ctx.lineWidth = 2 / v.z; ctx.beginPath();
-    for (const pr of simbolo('tablero')) if (pr.t !== 'text') prim(ctx, pr, esc, p.tablero.x, p.tablero.y);
+  const tabs = [...(p.tablero ? [['tablero', p.tablero]] : []), ...(p.seccionales || []).map((s) => ['seccional', s])];
+  for (const [tp, t] of tabs) {
+    ctx.strokeStyle = '#ffd400'; ctx.fillStyle = '#ffd400'; ctx.lineWidth = 2 / v.z;
+    const sy = simbolo(tp, t.rot);
+    ctx.beginPath();
+    for (const pr of sy) prim(ctx, pr, esc, t.x, t.y);
     ctx.stroke();
-    ctx.fillStyle = '#ffd400'; ctx.font = `bold ${7 * esc}px system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText('TP', p.tablero.x, p.tablero.y + 5 * esc);
-    ctx.font = `px system-ui, sans-serif`;
+    ctx.beginPath();
+    for (const pr of sy) if (pr.t === 'poly') prim(ctx, pr, esc, t.x, t.y);
+    ctx.fill();
   }
   for (const q of p.puntos) {
     const c = p.circuitos.find((k) => k.id === q.circuito);
@@ -197,6 +201,7 @@ export function dibujar(ctx, W, H, e) {
 /** Elemento bajo (wx,wy). tol en cm. Prioridad: punto, abertura, muro, ambiente. */
 export function elementoEn(p, derivados, wx, wy, tol) {
   if (p.tablero && Math.hypot(p.tablero.x - wx, p.tablero.y - wy) <= 14 + tol) return { tipo: 'tablero', id: 'tablero' };
+  for (const s of p.seccionales || []) if (Math.hypot(s.x - wx, s.y - wy) <= 14 + tol) return { tipo: 'seccional', id: s.id };
   const P = { x: wx, y: wy };
   let mejor = null;
   for (const q of p.puntos) {

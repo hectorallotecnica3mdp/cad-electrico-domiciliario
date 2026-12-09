@@ -27,6 +27,11 @@ class Escritor {
     this.par(0, 'CIRCLE'); this.par(8, capa);
     this.par(10, f(x)); this.par(20, f(-y)); this.par(30, 0); this.par(40, f(r));
   }
+  solido(capa, pts) {
+    const q = pts.length === 3 ? [pts[0], pts[1], pts[2], pts[2]] : pts;
+    this.par(0, 'SOLID'); this.par(8, capa);
+    [q[0], q[1], q[3], q[2]].forEach(([x, y], i) => { this.par(10 + i, f(x)); this.par(20 + i, f(-y)); this.par(30 + i, 0); });
+  }
   arco(capa, cx, cy, r, a0, delta) {
     const d0 = (-a0 * 180) / Math.PI, d1 = (-(a0 + delta) * 180) / Math.PI;
     const [ini, fin] = delta > 0 ? [d1, d0] : [d0, d1];
@@ -50,6 +55,7 @@ const limpiar = (s) => String(s).replace(/[\r\n]+/g, ' ');
 function emitirPrimitiva(w, capa, pr, tx = 0, ty = 0) {
   if (pr.t === 'line') w.linea(capa, pr.x1 + tx, pr.y1 + ty, pr.x2 + tx, pr.y2 + ty);
   else if (pr.t === 'circle') w.circulo(capa, pr.x + tx, pr.y + ty, pr.r);
+  else if (pr.t === 'poly') w.solido(capa, pr.pts.map(([x, y]) => [x + tx, y + ty]));
   else if (pr.t === 'arc') w.arco(capa, pr.cx + tx, pr.cy + ty, pr.r, pr.a0, pr.delta);
   else if (pr.t === 'text') w.texto(capa, pr.x + tx, pr.y + ty, pr.h, pr.s);
 }
@@ -103,7 +109,8 @@ export function generarDXF(p, derivados = []) {
       w.texto('ELECTRICO', e.x - e.up.x * 7, e.y - e.up.y * 7, 5, e.cano, -grados);
     }
   }
-  if (p.tablero) for (const pr of simbolo('tablero')) emitirPrimitiva(w, 'ELECTRICO', pr, p.tablero.x, p.tablero.y);
+  if (p.tablero) for (const pr of simbolo('tablero', p.tablero.rot)) emitirPrimitiva(w, 'ELECTRICO', pr, p.tablero.x, p.tablero.y);
+  for (const s of p.seccionales || []) for (const pr of simbolo('seccional', s.rot)) emitirPrimitiva(w, 'ELECTRICO', pr, s.x, s.y);
   for (const q of p.puntos) {
     for (const pr of simbolo(q.tipo, q.rot)) emitirPrimitiva(w, 'ELECTRICO', pr, q.x, q.y);
     const c = p.circuitos.find((k) => k.id === q.circuito);

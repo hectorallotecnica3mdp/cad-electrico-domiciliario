@@ -95,9 +95,12 @@ export function generarSVGPagina(p, derivados, escala, ahora = new Date()) {
       }
     }
   }
-  if (p.tablero) {
-    const g = simbolo('tablero').filter((pr) => pr.t === 'line').map((pr) => `<line x1="${n2(pr.x1 * k)}" y1="${n2(pr.y1 * k)}" x2="${n2(pr.x2 * k)}" y2="${n2(pr.y2 * k)}"/>`).join('');
-    out.push(`<g transform="translate(${X(p.tablero.x)} ${Y(p.tablero.y)})" stroke="#000" stroke-width="0.3" fill="none">${g}<text x="0" y="${n2(5 * k)}" font-size="${n2(7 * k)}" text-anchor="middle" dominant-baseline="middle" fill="#000" stroke="none">TP</text></g>`);
+  const tabs = [...(p.tablero ? [['tablero', p.tablero]] : []), ...(p.seccionales || []).map((s) => ['seccional', s])];
+  for (const [tp, t] of tabs) {
+    const g = simbolo(tp, t.rot).map((pr) => pr.t === 'line'
+      ? `<line x1="${n2(pr.x1 * k)}" y1="${n2(pr.y1 * k)}" x2="${n2(pr.x2 * k)}" y2="${n2(pr.y2 * k)}"/>`
+      : `<polygon points="${pr.pts.map(([x, y]) => `${n2(x * k)},${n2(y * k)}`).join(' ')}" fill="#000"/>`).join('');
+    out.push(`<g transform="translate(${X(t.x)} ${Y(t.y)})" stroke="#000" stroke-width="0.3" fill="none">${g}</g>`);
   }
   for (const q of p.puntos) {
     const cx = X(q.x), cy = Y(q.y);

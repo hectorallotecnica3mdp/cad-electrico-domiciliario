@@ -319,6 +319,10 @@ function simboloBase(tipo) {
     { t: 'line', x1: -h, y1: -h, x2: h, y2: -h }, { t: 'line', x1: h, y1: -h, x2: h, y2: h },
     { t: 'line', x1: h, y1: h, x2: -h, y2: h }, { t: 'line', x1: -h, y1: h, x2: -h, y2: -h },
   ];
+  const rect = () => [
+    { t: 'line', x1: -14, y1: -8, x2: 14, y2: -8 }, { t: 'line', x1: 14, y1: -8, x2: 14, y2: 8 },
+    { t: 'line', x1: 14, y1: 8, x2: -14, y2: 8 }, { t: 'line', x1: -14, y1: 8, x2: -14, y2: -8 },
+  ];
   switch (tipo) {
     case 'luz':
       return [{ t: 'circle', x: 0, y: 0, r: 10 }, { t: 'line', x1: -7, y1: -7, x2: 7, y2: 7 }, { t: 'line', x1: -7, y1: 7, x2: 7, y2: -7 }];
@@ -331,7 +335,11 @@ function simboloBase(tipo) {
     case 'toma2':
       return [...omega(-6.5, 5.5, 2.5), ...omega(6.5, 5.5, 2.5)];
     case 'tablero':
-      return [...sq(12), { t: 'line', x1: -12, y1: -4, x2: 12, y2: -4 }, { t: 'text', x: 0, y: 5, h: 7, s: 'TP' }];
+      // IRAM 2010: tablero de distribución principal (rectángulo con dos triángulos rellenos)
+      return [...rect(), { t: 'poly', pts: [[-14, -8], [14, -8], [0, 0]] }, { t: 'poly', pts: [[-14, 8], [14, 8], [0, 0]] }];
+    case 'seccional':
+      // tablero de distribución secundaria (rectángulo con triángulo relleno)
+      return [...rect(), { t: 'line', x1: -14, y1: 8, x2: 14, y2: -8 }, { t: 'poly', pts: [[-14, 8], [14, 8], [14, -8]] }];
     case 'aire':
       return [...sq(10), { t: 'text', x: 0, y: 0, h: 8, s: 'AA' }];
     case 'cocina':
@@ -364,6 +372,7 @@ export function simbolo(tipo, rot = 0) {
   return base.map((pr) => {
     if (pr.t === 'line') { const [x1, y1] = R(pr.x1, pr.y1), [x2, y2] = R(pr.x2, pr.y2); return { ...pr, x1, y1, x2, y2 }; }
     if (pr.t === 'circle') { const [x, y] = R(pr.x, pr.y); return { ...pr, x, y }; }
+    if (pr.t === 'poly') return { ...pr, pts: pr.pts.map(([x, y]) => R(x, y)) };
     if (pr.t === 'arc') { const [cx, cy] = R(pr.cx, pr.cy); return { ...pr, cx, cy, a0: pr.a0 + a }; }
     return pr;
   });
