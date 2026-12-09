@@ -114,7 +114,10 @@ export function canos(p) {
   p.circuitos.forEach((c, idx) => {
     const pts = p.puntos.filter((q) => q.circuito === c.id);
     if (!pts.length) return;
-    const nodos = pts.map((q) => ({ x: q.x, y: q.y }));
+    const esLlave = (q) => q.tipo === 'interruptor' || q.tipo === 'combinacion';
+    const centros = pts.filter((q) => !esLlave(q)), llaves = pts.filter(esLlave);
+    const porCentros = c.tipo === 'IUG' && centros.length > 0;
+    const nodos = (porCentros ? centros : pts).map((q) => ({ x: q.x, y: q.y }));
     const raiz = p.tablero ? { x: p.tablero.x, y: p.tablero.y } : nodos.shift();
     const dentro = [raiz];
     const tramos = [];
@@ -131,6 +134,15 @@ export function canos(p) {
       largo += mejor.m;
       dentro.push(n);
     }
+    if (porCentros) {
+      for (const l of llaves) {
+        let b = null;
+        centros.forEach((z) => { const m = man(l, z); if (!b || m < b.m) b = { z, m }; });
+        const esquina = idx % 2 ? { x: b.z.x + (idx - (nc - 1) / 2) * 7, y: l.y } : { x: l.x, y: b.z.y + (idx - (nc - 1) / 2) * 7 };
+        tramos.push(curva({ x: b.z.x, y: b.z.y }, esquina, { x: l.x, y: l.y }));
+        largo += b.m;
+      }
+    }
     out.push({ circuito: c.id, color: c.color, nombre: c.nombre, tramos, largo });
   });
   return out;
@@ -146,6 +158,8 @@ export function simbolo(tipo) {
       return [{ t: 'circle', x: 0, y: 0, r: 10 }, { t: 'line', x1: -7, y1: -7, x2: 7, y2: 7 }, { t: 'line', x1: -7, y1: 7, x2: 7, y2: -7 }];
     case 'interruptor':
       return [{ t: 'circle', x: 0, y: 0, r: 5 }, { t: 'line', x1: 4, y1: -4, x2: 15, y2: -15 }, { t: 'line', x1: 15, y1: -15, x2: 20, y2: -12 }];
+    case 'combinacion':
+      return [{ t: 'circle', x: 0, y: 0, r: 5 }, { t: 'line', x1: 4, y1: -4, x2: 15, y2: -15 }, { t: 'line', x1: 15, y1: -15, x2: 20, y2: -12 }, { t: 'line', x1: -4, y1: -4, x2: -15, y2: -15 }, { t: 'line', x1: -15, y1: -15, x2: -20, y2: -12 }];
     case 'toma1':
       return omega(0, 8, 4.5);
     case 'toma2':

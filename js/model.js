@@ -180,7 +180,7 @@ export function proyectoEjemplo() {
   const pt = (tipo, x, y, circuito, extra = {}) =>
     p.puntos.push({ id: uid(p, 'p'), tipo, x, y, circuito, ...extra });
   // Living-comedor (0..500 x 0..360)
-  pt('luz', 250, 180, 'c1'); pt('interruptor', 480, 335, 'c1');
+  pt('luz', 250, 180, 'c1'); pt('interruptor', 480, 335, 'c1'); pt('combinacion', 20, 335, 'c1');
   pt('toma2', 15, 120, 'c2'); pt('toma2', 250, 345, 'c2'); pt('toma1', 485, 100, 'c2');
   pt('aire', 250, 15, 'c4');
   // Cocina (500..900 x 0..360)

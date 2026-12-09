@@ -141,7 +141,7 @@ export function dibujar(ctx, W, H, e) {
     ctx.beginPath();
     for (const pr of simbolo(q.tipo)) if (pr.t !== 'text') prim(ctx, pr, esc, q.x, q.y);
     ctx.stroke();
-    if (q.tipo === 'interruptor') { ctx.beginPath(); ctx.arc(q.x, q.y, 5 * esc, 0, Math.PI * 2); ctx.fill(); }
+    if (q.tipo === 'interruptor' || q.tipo === 'combinacion') { ctx.beginPath(); ctx.arc(q.x, q.y, 5 * esc, 0, Math.PI * 2); ctx.fill(); }
     if (q.tipo === 'aire') {
       ctx.font = `bold ${8 * esc}px system-ui, sans-serif`; ctx.fillText('AA', q.x, q.y);
       ctx.font = `${fs}px system-ui, sans-serif`;

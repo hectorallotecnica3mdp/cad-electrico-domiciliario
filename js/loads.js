@@ -18,7 +18,7 @@ export function cuadroDeCargas(p) {
   const filas = p.circuitos.map((c) => {
     const pts = p.puntos.filter((q) => q.circuito === c.id);
     const bocas = pts.filter((q) => TIPOS_PUNTO[q.tipo].boca).length;
-    const interruptores = pts.filter((q) => q.tipo === 'interruptor').length;
+    const interruptores = pts.filter((q) => q.tipo === 'interruptor' || q.tipo === 'combinacion').length;
     const va = potenciaCircuito(c, pts);
     const corriente = va / TENSION;
     const dim = dimensionarCircuito(c.tipo, corriente);

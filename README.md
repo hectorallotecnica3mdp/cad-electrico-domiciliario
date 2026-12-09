@@ -68,3 +68,5 @@ En *Settings -> Pages* elegi la rama `main` y la carpeta raiz (`/`); la app qued
 - Herramienta **Tablero**: ubica el tablero principal (TP); se puede arrastrar.
 - Los caños de cada circuito se trazan automáticamente (líneas punteadas del color del circuito, curvas desde el tablero, cada circuito en su propio carril para no superponerse). Son esquemáticos: no esquivan muros. Salen también en PDF y DXF (capa ELECTRICO).
 
+
+- **Llave de combinación** (dos palancas): comanda una misma luz desde dos puntos. En los circuitos IUG los caños unen primero los centros (bocas de luz) entre sí y desde cada centro se baja a las llaves.

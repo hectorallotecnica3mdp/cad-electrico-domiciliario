@@ -114,7 +114,7 @@ function snapMuro(q, inicio, tolCm) {
   }
   return gridSnap(q);
 }
-const ADOSADOS = new Set(['interruptor', 'toma1', 'toma2', 'aire', 'cocina']);
+const ADOSADOS = new Set(['interruptor', 'combinacion', 'toma1', 'toma2', 'aire', 'cocina']);
 function ubicarPunto(q, tipo, tolCm) {
   if (ADOSADOS.has(tipo)) {
     const h = nearestWall(q, P().muros, Math.max(45, tolCm));

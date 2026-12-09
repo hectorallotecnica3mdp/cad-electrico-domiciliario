@@ -126,3 +126,16 @@ test('tomacorriente se dibuja como omega (arco + patas)', () => {
   assert.equal(s.filter((x) => x.t === 'arc').length, 1);
   assert.equal(simbolo('toma2').filter((x) => x.t === 'arc').length, 2);
 });
+
+test('IUG: centros conectados primero y llaves bajan desde un centro', () => {
+  const p = proyectoEjemplo();
+  const k = canos(p).find((c) => c.circuito === 'c1');
+  const luces = p.puntos.filter((q) => q.circuito === 'c1' && q.tipo === 'luz');
+  const llaves = p.puntos.filter((q) => q.circuito === 'c1' && q.tipo !== 'luz');
+  assert.ok(llaves.some((q) => q.tipo === 'combinacion'));
+  const cerca = (a, b) => Math.hypot(a.x - b.x, a.y - b.y) < 1;
+  for (const l of llaves) {
+    const tr = k.tramos.find((t) => cerca(t[t.length - 1], l));
+    assert.ok(tr && luces.some((z) => cerca(tr[0], z)));
+  }
+});

@@ -15,7 +15,7 @@ export function contarPuntosEnAmbiente(p, amb) {
     const t = TIPOS_PUNTO[q.tipo];
     if (!t) continue;
     if (q.tipo === 'luz') { iug++; luces++; }
-    if (q.tipo === 'interruptor') interruptores++;
+    if (q.tipo === 'interruptor' || q.tipo === 'combinacion') interruptores++;
     if (t.circuito === 'TUG') { tug++; modulos += t.modulos; }
     if (t.circuito === 'TUE') tue++;
   }
