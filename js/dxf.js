@@ -102,8 +102,7 @@ export function generarDXF(p, derivados = []) {
   }
   for (const k of canos(p)) {
     for (const tr of k.tramos) for (let i = 1; i < tr.length; i++) w.linea('ELECTRICO', tr[i - 1].x, tr[i - 1].y, tr[i].x, tr[i].y);
-    const e = k.etiqueta;
-    if (e) {
+    for (const e of k.etiquetas || []) {
       const grados = (e.ang * 180) / Math.PI;
       w.texto('ELECTRICO', e.x + e.up.x * 7, e.y + e.up.y * 7, 5, e.cables, -grados);
       w.texto('ELECTRICO', e.x - e.up.x * 7, e.y - e.up.y * 7, 5, e.cano, -grados);

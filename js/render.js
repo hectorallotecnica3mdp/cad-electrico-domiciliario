@@ -120,17 +120,24 @@ export function dibujar(ctx, W, H, e) {
     ctx.strokeStyle = k.color; ctx.globalAlpha = 0.9; ctx.beginPath();
     for (const tr of k.tramos) { ctx.moveTo(tr[0].x, tr[0].y); for (let i = 1; i < tr.length; i++) ctx.lineTo(tr[i].x, tr[i].y); }
     ctx.stroke();
+    const sl = e.sel && (e.sel.tipo === 'tramo' || e.sel.tipo === 'caneria') ? k.claves.indexOf(e.sel.id) : -1;
+    if (sl >= 0) {
+      const tr = k.tramos[sl];
+      ctx.save(); ctx.setLineDash([]); ctx.strokeStyle = TEMA.sel; ctx.globalAlpha = 0.5; ctx.lineWidth = 7 / v.z;
+      ctx.beginPath(); ctx.moveTo(tr[0].x, tr[0].y); for (let i = 1; i < tr.length; i++) ctx.lineTo(tr[i].x, tr[i].y); ctx.stroke(); ctx.restore();
+    }
   }
   ctx.restore();
   if (v.z >= 0.25) {
     ctx.save(); ctx.font = `600 ${11 / v.z}px system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
     for (const k of canos(p)) {
-      const e = k.etiqueta; if (!e) continue;
+      for (const e of k.etiquetas || []) {
       const d = 7.5 / v.z;
       for (const [txt, sg] of [[e.cables, 1], [e.cano, -1]]) {
         ctx.save(); ctx.translate(e.x + e.up.x * d * sg, e.y + e.up.y * d * sg); ctx.rotate(e.ang);
         ctx.lineWidth = 3 / v.z; ctx.strokeStyle = '#0d1117'; ctx.strokeText(txt, 0, 0);
         ctx.fillStyle = k.color; ctx.fillText(txt, 0, 0); ctx.restore();
+      }
       }
     }
     ctx.restore();
@@ -206,7 +213,7 @@ export function dibujar(ctx, W, H, e) {
 }
 
 /** Elemento bajo (wx,wy). tol en cm. Prioridad: punto, abertura, muro, ambiente. */
-export function elementoEn(p, derivados, wx, wy, tol) {
+export function elementoEn(p, derivados, wx, wy, tol, sinTramos) {
   if (p.tablero && Math.hypot(p.tablero.x - wx, p.tablero.y - wy) <= 14 + tol) return { tipo: 'tablero', id: 'tablero' };
   for (const s of p.seccionales || []) if (Math.hypot(s.x - wx, s.y - wy) <= 14 + tol) return { tipo: 'seccional', id: s.id };
   const P = { x: wx, y: wy };
@@ -223,6 +230,19 @@ export function elementoEn(p, derivados, wx, wy, tol) {
     }
   }
   if (mejor) return mejor;
+  if (!sinTramos) {
+    for (const k of canos(p)) {
+      k.tramos.forEach((tr, ti) => {
+        const id = k.claves[ti];
+        if (!id || (p.canerias || []).some((m) => m.id === id)) return;
+        for (let i = 1; i < tr.length; i++) {
+          const pr = projectOnSegment(P, tr[i - 1], tr[i]);
+          if (pr.d <= Math.max(tol * 0.6, 5) && (!mejor || pr.d < mejor.d)) mejor = { tipo: 'tramo', id, d: pr.d, circuito: k.circuito };
+        }
+      });
+    }
+    if (mejor) return mejor;
+  }
   for (const o of p.aberturas) {
     const m = p.muros.find((r) => r.id === o.muro);
     if (!m) continue;

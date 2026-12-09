@@ -81,3 +81,7 @@ En *Settings -> Pages* elegi la rama `main` y la carpeta raiz (`/`); la app qued
 - Los caños de TUG/TUE siguen el contorno de las paredes (cara del muro), no pasan por dentro.
 - Herramienta **Caño** (Eléctrico > Caño): elegí el circuito, tocá los vértices y **Terminar caño** (Enter). Se selecciona y borra como cualquier elemento.
 - El maestro verifica que cada boca esté conectada al seccional por un caño; si no, avisa y **Corregir** lleva a la herramienta Caño.
+
+### Cables por caño y paleta compacta
+- Con **Elegir**, tocá cualquier caño (incluso los retornos a lámparas) y en el panel cambiá *Cables* y *Caño* solo para ese tramo; vacío = valor del circuito.
+- En PC la paleta eléctrica es compacta a la izquierda; volvé a hacer clic en **Eléctrico** para ocultarla/mostrarla.

@@ -1,7 +1,7 @@
 // Aplicación: interacción, herramientas, diálogos y exportaciones.
 import { Modelo, proyectoEjemplo, nuevoProyecto, uid } from './model.js';
 import { dist, wallLength, nearestWall, projectOnSegment, bbox, TOL } from './geometry.js';
-import { dirMuro, ESPESOR, simbolo, arcoSVG } from './plano.js';
+import { dirMuro, ESPESOR, simbolo, arcoSVG, cableadoCircuito } from './plano.js';
 import { dibujar, elementoEn, aMundo } from './render.js';
 import {
   TIPOS_AMBIENTE, nombreAmbiente, TIPOS_PUNTO, TIPOS_CANO, CABLEADO_DEFECTO, COLORES_CIRCUITO, TIPOS_CIRCUITO, GRADOS,
@@ -307,7 +307,8 @@ function setTool(t) {
   $$('.tool[data-tool]').forEach((b) => b.classList.toggle('on', b.dataset.tool === t));
   $('#barraMuro').hidden = t !== 'muro';
   $('#barraAb').hidden = !(t === 'puerta' || t === 'ventana');
-  $('#paleta').hidden = t !== 'elec';
+  if (t !== 'elec') S.paletaOculta = false;
+  $('#paleta').hidden = t !== 'elec' || !!S.paletaOculta;
   if (t === 'puerta') $('#anchoNuevo').value = $('#anchoNuevo').dataset.p || 80;
   if (t === 'ventana') $('#anchoNuevo').value = $('#anchoNuevo').dataset.v || 100;
   if (t === 'elec') actualizarPaleta();
@@ -323,7 +324,10 @@ function actualizarHint() {
 }
 let resizeT;
 function resizeSoon() { clearTimeout(resizeT); resizeT = setTimeout(resize, 30); }
-$$('.tool[data-tool]').forEach((b) => b.addEventListener('click', () => setTool(b.dataset.tool)));
+$$('.tool[data-tool]').forEach((b) => b.addEventListener('click', () => {
+  if (b.dataset.tool === 'elec' && S.tool === 'elec') { S.paletaOculta = !S.paletaOculta; $('#paleta').hidden = S.paletaOculta; resizeSoon(); pedir(); return; }
+  setTool(b.dataset.tool);
+}));
 
 // Paleta eléctrica
 function iconoSVG(tipo) {
@@ -573,7 +577,7 @@ function soltar(e) {
     return;
   }
   if (dn.moved && S.tool !== 'sel') return;
-  const hit = elementoEn(P(), modelo.derivados, w.x, w.y, tol);
+  const hit = elementoEn(P(), modelo.derivados, w.x, w.y, tol, S.tool === 'borrar');
   if (S.tool === 'sel') {
     S.sel = hit ? { tipo: hit.tipo, id: hit.id } : null;
     renderProps();
@@ -605,7 +609,7 @@ document.addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   const mapa = { v: 'sel', m: 'muro', p: 'puerta', w: 'ventana', e: 'elec', b: 'borrar' };
   if (mapa[k]) setTool(mapa[k]);
-  else if (k === 'delete' || k === 'backspace') { if (S.sel && S.sel.tipo !== 'ambiente') borrar(S.sel); }
+  else if (k === 'delete' || k === 'backspace') { if (S.sel && S.sel.tipo !== 'ambiente' && S.sel.tipo !== 'tramo') borrar(S.sel); }
   else if (k === '+' || k === '=') zoomEn(S.W / 2, S.H / 2, 1.25);
   else if (k === '-') zoomEn(S.W / 2, S.H / 2, 0.8);
   else if (k === 'f') encuadrar();
@@ -651,10 +655,18 @@ function renderProps() {
       ${t.circuito === 'TUE' ? `<label>Potencia (VA)<input id="pVA" type="number" inputmode="numeric" step="100" value="${q.va ?? t.va}"></label>` : ''}
       <button class="btn" data-p="rotar">Girar 90°</button>
       <button class="btn peligro" data-p="borrar">Borrar</button></div>`;
-  } else if (s.tipo === 'caneria') {
-    const m = (P().canerias || []).find((x) => x.id === s.id), c = m && P().circuitos.find((x) => x.id === m.circuito);
-    if (!m) { S.sel = null; props.hidden = true; return; }
-    html = `<div class="fila"><strong>Caño manual</strong><span class="ayuda">Circuito ${esc(c ? c.nombre : '?')}</span><button class="btn peligro" data-p="borrar">Borrar</button></div>`;
+  } else if (s.tipo === 'tramo' || s.tipo === 'caneria') {
+    const m = s.tipo === 'caneria' ? (p.canerias || []).find((x) => x.id === s.id) : null;
+    const q = s.tipo === 'tramo' ? p.puntos.find((x) => x.id === s.id) : null;
+    const cid = m ? m.circuito : q && q.circuito;
+    const c = p.circuitos.find((x) => x.id === cid);
+    if (!c) { S.sel = null; props.hidden = true; return; }
+    const o = (p.cablesTramo || {})[s.id] || {}, d = cableadoCircuito(c);
+    html = `<div class="fila"><strong>${m ? 'Caño manual' : 'Caño a ' + esc(TIPOS_PUNTO[q.tipo].nombre.toLowerCase())}</strong><span class="ayuda">Circuito ${esc(c.nombre)}</span></div>
+      <div class="fila"><label>Cables<input id="pTCables" type="text" value="${esc(o.cables || '')}" placeholder="${esc(d.cables)}" maxlength="30"></label>
+      <label>Caño<input id="pTCano" type="text" list="listaCanos" value="${esc(o.cano || '')}" placeholder="${esc(d.cano)}" maxlength="12"></label>
+      ${m ? '<button class="btn peligro" data-p="borrar">Borrar</button>' : ''}</div>
+      <p class="ayuda">Vacío = usa el del circuito. Solo este caño lleva los cables y el tipo que escribas.</p>`;
   } else if (s.tipo === 'seccional') {
     html = '<div class="fila"><strong>Tablero seccional</strong><span class="ayuda">Arrastralo para moverlo.</span><button class="btn" data-p="rotar">Girar 90°</button><button class="btn peligro" data-p="borrar">Borrar</button></div>';
   } else if (s.tipo === 'tablero') {
@@ -697,6 +709,14 @@ props.addEventListener('change', (e) => {
       if (id === 'pAncho') o.ancho = clamp(parseFloat(e.target.value) || o.ancho, 30, Math.min(400, L));
       else o.pos = parseFloat(e.target.value) || o.pos;
       o.pos = clamp(o.pos, o.ancho / 2, L - o.ancho / 2);
+    });
+  }   else if (id === 'pTCables' || id === 'pTCano') {
+    const v = e.target.value.trim(), f = id === 'pTCables' ? 'cables' : 'cano';
+    modelo.mutar((p) => {
+      p.cablesTramo = p.cablesTramo || {};
+      const o = p.cablesTramo[s.id] = p.cablesTramo[s.id] || {};
+      if (v) o[f] = v; else delete o[f];
+      if (!o.cables && !o.cano) delete p.cablesTramo[s.id];
     });
   } else if (id === 'pCirc') {
     modelo.mutar((p) => { p.puntos.find((x) => x.id === s.id).circuito = e.target.value || null; });

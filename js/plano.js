@@ -246,7 +246,7 @@ export function canos(p) {
     if (!pts.length && !manuales.length) return;
     const off = (idx - (nc - 1) / 2) * LANE;
     const man = (a, b) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
-    const tramos = [];
+    const tramos = [], claves = [];
     let largo = 0;
     if (!pts.length) {
       // solo canos manuales
@@ -268,7 +268,7 @@ export function canos(p) {
         const ult = pa[pa.length - 1];
         if (Math.hypot(ult.x - q.x, ult.y - q.y) > 250) continue; // demasiado lejos de un muro: se avisa
         const poli = [...contornoPared(pa, dist, ref), { x: q.x, y: q.y }];
-        tramos.push(redondear(poli));
+        tramos.push(redondear(poli)); claves.push(q.id);
         largo += largoPoli(poli);
         mejor.r.path.forEach((k) => arbol.add(k));
       }
@@ -276,7 +276,7 @@ export function canos(p) {
       const esLlave = (q) => q.tipo === 'interruptor' || q.tipo === 'combinacion';
       const centros = pts.filter((q) => !esLlave(q)), llaves = pts.filter(esLlave);
       const porCentros = c.tipo === 'IUG' && centros.length > 0;
-      const nodos = (porCentros ? centros : pts).map((q) => ({ x: q.x, y: q.y }));
+      const nodos = (porCentros ? centros : pts).map((q) => ({ x: q.x, y: q.y, id: q.id }));
       const raiz = raiz0 ? { x: raiz0.x, y: raiz0.y } : nodos.shift();
       const dentro = [raiz];
       while (nodos.length) {
@@ -285,7 +285,7 @@ export function canos(p) {
         const n = nodos.splice(mejor.i, 1)[0];
         const a = mejor.d;
         const esquina = idx % 2 ? { x: a.x + off * 2, y: n.y + off * 2 } : { x: n.x + off * 2, y: a.y + off * 2 };
-        tramos.push(curva(a, esquina, n));
+        tramos.push(curva(a, esquina, n)); claves.push(n.id);
         largo += mejor.m;
         dentro.push(n);
       }
@@ -294,15 +294,25 @@ export function canos(p) {
           let b = null;
           centros.forEach((z) => { const m = man(l, z); if (!b || m < b.m) b = { z, m }; });
           const esquina = idx % 2 ? { x: b.z.x + off * 2, y: l.y } : { x: l.x, y: b.z.y + off * 2 };
-          tramos.push(curva({ x: b.z.x, y: b.z.y }, esquina, { x: l.x, y: l.y }));
+          tramos.push(curva({ x: b.z.x, y: b.z.y }, esquina, { x: l.x, y: l.y })); claves.push(l.id);
           largo += b.m;
         }
       }
     }
-    for (const m of manuales) { tramos.push(redondear(m.pts.map((q) => ({ x: q.x, y: q.y })))); largo += largoPoli(m.pts); }
+    for (const m of manuales) { tramos.push(redondear(m.pts.map((q) => ({ x: q.x, y: q.y })))); claves.push(m.id); largo += largoPoli(m.pts); }
+    const base = cableadoCircuito(c);
+    const cabl = (i) => { const o = (p.cablesTramo || {})[claves[i]] || {}; return { cables: (o.cables || '').trim() || base.cables, cano: (o.cano || '').trim() || base.cano }; };
+    const mkEtq = (t, L, f, i) => {
+      const pos = puntoA(t, L * f);
+      const a = puntoA(t, Math.max(0, L * f - 20)), b = puntoA(t, Math.min(L, L * f + 20));
+      let ang = Math.atan2(b.y - a.y, b.x - a.x);
+      if (ang > Math.PI / 2 || ang <= -Math.PI / 2) ang += Math.PI;
+      ang = Math.atan2(Math.sin(ang), Math.cos(ang));
+      return { x: pos.x, y: pos.y, ang, up: { x: Math.sin(ang), y: -Math.cos(ang) }, ...cabl(i) };
+    };
     // Etiqueta: sobre el tramo mas largo que no choque con etiquetas de otros circuitos.
-    let etiqueta = null;
-    const cand = tramos.map((t) => ({ t, L: largoPoli(t) })).filter((o) => o.L > 25).sort((a, b) => b.L - a.L);
+    let etiqueta = null, ppal = -1;
+    const cand = tramos.map((t, i) => ({ t, i, L: largoPoli(t) })).filter((o) => o.L > 25).sort((a, b) => b.L - a.L);
     let mejorOpc = null;
     for (const o of cand) {
       for (const f of [0.5, 0.35, 0.65, 0.25, 0.75]) {
@@ -312,22 +322,25 @@ export function canos(p) {
         if (!mejorOpc || malo < mejorOpc.malo || (malo === mejorOpc.malo && o.L > mejorOpc.o.L)) mejorOpc = { o, f, pos, malo };
       }
     }
+    const etiquetas = [];
     if (mejorOpc) {
       const { o, f, pos } = mejorOpc;
-      const a = puntoA(o.t, Math.max(0, o.L * f - 20)), b = puntoA(o.t, Math.min(o.L, o.L * f + 20));
-      let ang = Math.atan2(b.y - a.y, b.x - a.x);
-      if (ang > Math.PI / 2 || ang <= -Math.PI / 2) ang += Math.PI;
-      ang = Math.atan2(Math.sin(ang), Math.cos(ang));
-      etiqueta = { x: pos.x, y: pos.y, ang, up: { x: Math.sin(ang), y: -Math.cos(ang) }, ...cableadoCircuito(c) };
+      etiqueta = mkEtq(o.t, o.L, f, o.i); ppal = o.i;
+      etiquetas.push(etiqueta);
       usadas.push(pos);
     }
-    out.push({ circuito: c.id, color: c.color, nombre: c.nombre, tramos, largo, etiqueta });
-  });
+    // Tramos con cables/cano propios: llevan su propia etiqueta.
+    tramos.forEach((t, i) => {
+      const o = (p.cablesTramo || {})[claves[i]];
+      const L = largoPoli(t);
+      if (i !== ppal && o && (o.cables || o.cano) && L > 25) etiquetas.push(mkEtq(t, L, 0.5, i));
+    });
+    out.push({ circuito: c.id, color: c.color, nombre: c.nombre, tramos, claves, largo, etiqueta, etiquetas });  });
   // Alimentacion: del tablero principal (afuera) al seccional (adentro).
   const seccional = (p.seccionales || [])[0];
   if (p.tablero && seccional) {
     const a = { x: p.tablero.x, y: p.tablero.y }, b = { x: seccional.x, y: seccional.y };
-    out.push({ circuito: null, color: '#9aa4ad', nombre: 'Alimentación', tramos: [[a, b]], largo: Math.hypot(a.x - b.x, a.y - b.y), etiqueta: null });
+    out.push({ circuito: null, color: '#9aa4ad', nombre: 'Alimentación', tramos: [[a, b]], claves: [null], largo: Math.hypot(a.x - b.x, a.y - b.y), etiqueta: null, etiquetas: [] });
   }
   return out;
 }

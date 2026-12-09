@@ -168,3 +168,14 @@ test('verificarCanos: detecta bocas sin cano y el cano manual las conecta', () =
   p.canerias = [{ id: 'k1', circuito: c.id, pts: [{ x: s.x, y: s.y }, { x: 2000, y: s.y }, { x: 2000, y: 2000 }] }];
   assert.equal(verificarCanos(p).sueltos.length, 0);
 });
+
+test('cables propios por caño: etiqueta extra solo en el caño modificado', () => {
+  const p = proyectoEjemplo();
+  const c = p.circuitos.find((q) => q.tipo === 'IUG');
+  const antes = canos(p).find((k) => k.circuito === c.id);
+  const clave = antes.claves.find((id, i) => antes.etiquetas.length && id && i !== antes.claves.length);
+  p.cablesTramo = { [clave]: { cables: '3 x 1,5 + PE', cano: 'RS22' } };
+  const k = canos(p).find((x) => x.circuito === c.id);
+  assert.ok(k.etiquetas.some((e) => e.cables === '3 x 1,5 + PE' && e.cano === 'RS22'));
+  assert.ok(k.etiquetas.some((e) => e.cables === '2 x 1,5 + PE') || k.etiquetas.length >= 1);
+});

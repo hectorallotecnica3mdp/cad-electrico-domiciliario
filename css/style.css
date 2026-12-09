@@ -115,6 +115,13 @@ code { background: var(--bg3); padding: 1px 5px; border-radius: 4px; }
 
 #printArea { display: none; }
 @media (min-width: 900px) {
+  #paleta { position: fixed; left: 8px; top: 96px; z-index: 5; width: 148px; max-height: calc(100dvh - 190px); border: 1px solid var(--line); border-radius: 10px; padding: 6px; gap: 6px; }
+  #paleta .fila { gap: 4px; }
+  #paletaBtns.fila.scroll { flex-wrap: wrap; overflow: visible; }
+  #paletaBtns .pbtn { min-width: 0; width: calc(50% - 2px); padding: 3px 2px; font-size: 10px; }
+  #paletaBtns svg { width: 22px; height: 22px; }
+  #paleta label { width: 100%; }
+  #paleta .btn { min-height: 34px; padding: 4px 8px; font-size: 12px; flex: 1; }
   .tool { min-height: 52px; flex-direction: row; gap: 6px; font-size: 13px; }
   #hint { font-size: 13px; }
 }
