@@ -152,7 +152,8 @@ export function proyectoEjemplo() {
   const p = nuevoProyecto('Departamento de ejemplo');
   p.escala = 50;
   p.ajustes = { diferencial: true, pat: true };
-  p.tablero = { x: 470, y: 25 };
+  p.tablero = { x: 470, y: -60 }; // principal, afuera
+  p.seccionales = [{ id: uid(p, 's'), x: 470, y: 25, rot: 0 }]; // seccional, adentro
   const w = (x1, y1, x2, y2) => p.muros.push({ id: uid(p, 'm'), x1, y1, x2, y2, esp: 15 });
   w(0, 0, 900, 0); w(900, 0, 900, 600); w(900, 600, 0, 600); w(0, 600, 0, 0);
   w(500, 0, 500, 360); w(0, 360, 900, 360);

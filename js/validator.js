@@ -5,6 +5,7 @@ import {
   TIPOS_PUNTO, TIPOS_CIRCUITO, DIFERENCIAL_SENSIBILIDAD_MA,
 } from './rules.js';
 import { cuadroDeCargas } from './loads.js';
+import { verificarCanos } from './plano.js';
 
 const fmt = (n) => (Math.round(n * 10) / 10).toString().replace('.', ',');
 
@@ -94,6 +95,22 @@ export function revisarProyecto(p, derivados) {
   const huerfanos = p.puntos.filter((q) => !p.circuitos.some((c) => c.id === q.circuito));
   if (huerfanos.length) {
     falta(`${huerfanos.length} punto(s) eléctrico(s) sin circuito asignado.`, 'Circuitos', { tipo: 'punto', id: huerfanos[0].id });
+  }
+
+  // --- Tableros y canos ---
+  if (p.puntos.some((q) => q.circuito)) {
+    const vc = verificarCanos(p);
+    if (vc.sinTablero) {
+      falta('Falta ubicar el tablero principal (generalmente afuera de la casa, junto al medidor).', 'AEA 90364 (acometida)', { tipo: 'general', herramienta: 'tablero' });
+    }
+    if (vc.sinSeccional) {
+      falta('Falta el tablero seccional (dentro de la casa): de ahí salen los caños de los circuitos.', 'AEA 90364 (tableros)', { tipo: 'general', herramienta: 'seccional' });
+    }
+    for (const s of vc.sueltos) {
+      const c = p.circuitos.find((x) => x.id === s.circuito);
+      const t = TIPOS_PUNTO[s.tipo];
+      falta(`${t ? t.nombre : 'Punto'} del circuito ${c ? c.nombre : ''} sin caño conectado al tablero seccional. Agregá un caño.`, 'Cañerías', { tipo: 'punto', id: s.id, herramienta: 'cano' });
+    }
   }
 
   // --- Protecciones generales ---

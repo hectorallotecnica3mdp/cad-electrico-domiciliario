@@ -73,3 +73,11 @@ En *Settings -> Pages* elegi la rama `main` y la carpeta raiz (`/`); la app qued
 
 - **Cables y ca�o por circuito**: en ?? Circuitos cada circuito tiene los campos *Cables* (ej. `2 x 2,5 + PE`) y *Ca�o* (ej. `RS16`, `RP16`, `RSP16`; se puede escribir cualquiera). Se rotulan sobre el ca�o (cables arriba, tipo de ca�o abajo) en pantalla, PDF y DXF. Los valores por defecto est�n en `rules.js` y son aproximados.
 - **Tomas por las paredes**: los circuitos TUG/TUE se trazan siguiendo los muros desde el tablero (no por el centro del ambiente); los IUG unen los centros y bajan a las llaves.
+
+
+## Tableros y cañerías manuales
+
+- **Tablero principal**: va generalmente afuera de la casa (medidor). **Tablero seccional**: va adentro y es de donde salen los caños de todos los circuitos. Entre ambos se dibuja la alimentación.
+- Los caños de TUG/TUE siguen el contorno de las paredes (cara del muro), no pasan por dentro.
+- Herramienta **Caño** (Eléctrico > Caño): elegí el circuito, tocá los vértices y **Terminar caño** (Enter). Se selecciona y borra como cualquier elemento.
+- El maestro verifica que cada boca esté conectada al seccional por un caño; si no, avisa y **Corregir** lleva a la herramienta Caño.

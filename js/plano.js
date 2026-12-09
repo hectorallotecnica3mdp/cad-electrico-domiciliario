@@ -236,27 +236,38 @@ export function canos(p) {
   };
   const todos = p.puntos.filter((q) => q.circuito && p.circuitos.some((c) => c.id === q.circuito));
   const porPared = (p.muros || []).length > 0;
-  const g = porPared ? grafoParedes(p.muros, [...todos.filter((q) => (p.circuitos.find((c) => c.id === q.circuito) || {}).tipo !== 'IUG'), ...(p.tablero ? [p.tablero] : [])]) : null;
+  const raiz0 = raizCanos(p);
+  const g = porPared ? grafoParedes(p.muros, [...todos.filter((q) => (p.circuitos.find((c) => c.id === q.circuito) || {}).tipo !== 'IUG'), ...(raiz0 ? [raiz0] : [])]) : null;
   const usadas = [];
+  let carrilPared = 0;
   p.circuitos.forEach((c, idx) => {
     const pts = p.puntos.filter((q) => q.circuito === c.id);
-    if (!pts.length) return;
+    const manuales = (p.canerias || []).filter((m) => m.circuito === c.id && m.pts && m.pts.length > 1);
+    if (!pts.length && !manuales.length) return;
     const off = (idx - (nc - 1) / 2) * LANE;
     const man = (a, b) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
     const tramos = [];
     let largo = 0;
-    if (c.tipo !== 'IUG' && g) {
+    if (!pts.length) {
+      // solo canos manuales
+    } else if (c.tipo !== 'IUG' && g) {
+      // Contorno de las paredes por el lado donde estan las bocas (a la altura de la cara del muro).
+      const ref = { x: pts.reduce((s, q) => s + q.x, 0) / pts.length, y: pts.reduce((s, q) => s + q.y, 0) / pts.length };
+      const dist = ESPESOR / 2 + 3 + carrilPared * LANE;
+      carrilPared++;
       const resto = [...pts];
       const arbol = new Set();
-      if (p.tablero) arbol.add(g.asign.get(p.tablero));
+      if (raiz0) arbol.add(g.asign.get(raiz0));
       else { const q0 = resto.shift(); arbol.add(g.asign.get(q0)); }
       while (resto.length) {
         let mejor = null;
         resto.forEach((q, i) => { const r = caminoPared(g, arbol, g.asign.get(q)); if (r && (!mejor || r.d < mejor.r.d)) mejor = { i, r }; });
-        if (!mejor) break;
+        if (!mejor) break; // sin muros que lleguen: queda sin conectar (se avisa y se agrega un cano manual)
         const q = resto.splice(mejor.i, 1)[0];
         const pa = mejor.r.path.map((k) => g.nodos[k]);
-        const poli = [...desplazar(pa, off), { x: q.x, y: q.y }];
+        const ult = pa[pa.length - 1];
+        if (Math.hypot(ult.x - q.x, ult.y - q.y) > 250) continue; // demasiado lejos de un muro: se avisa
+        const poli = [...contornoPared(pa, dist, ref), { x: q.x, y: q.y }];
         tramos.push(redondear(poli));
         largo += largoPoli(poli);
         mejor.r.path.forEach((k) => arbol.add(k));
@@ -266,7 +277,7 @@ export function canos(p) {
       const centros = pts.filter((q) => !esLlave(q)), llaves = pts.filter(esLlave);
       const porCentros = c.tipo === 'IUG' && centros.length > 0;
       const nodos = (porCentros ? centros : pts).map((q) => ({ x: q.x, y: q.y }));
-      const raiz = p.tablero ? { x: p.tablero.x, y: p.tablero.y } : nodos.shift();
+      const raiz = raiz0 ? { x: raiz0.x, y: raiz0.y } : nodos.shift();
       const dentro = [raiz];
       while (nodos.length) {
         let mejor = null;
@@ -288,6 +299,7 @@ export function canos(p) {
         }
       }
     }
+    for (const m of manuales) { tramos.push(redondear(m.pts.map((q) => ({ x: q.x, y: q.y })))); largo += largoPoli(m.pts); }
     // Etiqueta: sobre el tramo mas largo que no choque con etiquetas de otros circuitos.
     let etiqueta = null;
     const cand = tramos.map((t) => ({ t, L: largoPoli(t) })).filter((o) => o.L > 25).sort((a, b) => b.L - a.L);
@@ -296,7 +308,7 @@ export function canos(p) {
       for (const f of [0.5, 0.35, 0.65, 0.25, 0.75]) {
         const pos = puntoA(o.t, o.L * f);
         const malo = (usadas.some((u) => Math.hypot(u.x - pos.x, u.y - pos.y) < 110) ? 2 : 0)
-          + (p.puntos.some((q) => Math.hypot(q.x - pos.x, q.y - pos.y) < 40) || (p.tablero && Math.hypot(p.tablero.x - pos.x, p.tablero.y - pos.y) < 40) ? 1 : 0);
+          + (p.puntos.some((q) => Math.hypot(q.x - pos.x, q.y - pos.y) < 40) || (raiz0 && Math.hypot(raiz0.x - pos.x, raiz0.y - pos.y) < 40) ? 1 : 0);
         if (!mejorOpc || malo < mejorOpc.malo || (malo === mejorOpc.malo && o.L > mejorOpc.o.L)) mejorOpc = { o, f, pos, malo };
       }
     }
@@ -311,7 +323,81 @@ export function canos(p) {
     }
     out.push({ circuito: c.id, color: c.color, nombre: c.nombre, tramos, largo, etiqueta });
   });
+  // Alimentacion: del tablero principal (afuera) al seccional (adentro).
+  const seccional = (p.seccionales || [])[0];
+  if (p.tablero && seccional) {
+    const a = { x: p.tablero.x, y: p.tablero.y }, b = { x: seccional.x, y: seccional.y };
+    out.push({ circuito: null, color: '#9aa4ad', nombre: 'Alimentación', tramos: [[a, b]], largo: Math.hypot(a.x - b.x, a.y - b.y), etiqueta: null });
+  }
   return out;
+}
+
+/** Origen de los circuitos: el primer tablero seccional (adentro de la casa) o, si no hay, el principal. */
+export function raizCanos(p) {
+  return (p.seccionales || [])[0] || p.tablero || null;
+}
+
+/** Desplaza el camino de paredes hasta la cara del muro, del lado de `ref` (esquinas con inglete). */
+function contornoPared(pa, dist, ref) {
+  if (pa.length < 2) return pa.map((q) => ({ x: q.x, y: q.y }));
+  const rs = [];
+  for (let i = 1; i < pa.length; i++) {
+    const a = pa[i - 1], b = pa[i];
+    const dx = b.x - a.x, dy = b.y - a.y, l = Math.hypot(dx, dy) || 1;
+    let nx = -dy / l, ny = dx / l;
+    if (nx * (ref.x - (a.x + b.x) / 2) + ny * (ref.y - (a.y + b.y) / 2) < 0) { nx = -nx; ny = -ny; }
+    rs.push({ a: { x: a.x + nx * dist, y: a.y + ny * dist }, b: { x: b.x + nx * dist, y: b.y + ny * dist }, d: { x: dx / l, y: dy / l } });
+  }
+  const out = [rs[0].a];
+  for (let i = 1; i < rs.length; i++) {
+    const r1 = rs[i - 1], r2 = rs[i];
+    const cr = r1.d.x * r2.d.y - r1.d.y * r2.d.x;
+    let pt = null;
+    if (Math.abs(cr) > 1e-3) {
+      const t = ((r2.a.x - r1.a.x) * r2.d.y - (r2.a.y - r1.a.y) * r2.d.x) / cr;
+      pt = { x: r1.a.x + r1.d.x * t, y: r1.a.y + r1.d.y * t };
+      if (Math.hypot(pt.x - pa[i].x, pt.y - pa[i].y) > dist * 4) pt = null;
+    }
+    out.push(pt || r1.b);
+  }
+  out.push(rs[rs.length - 1].b);
+  return out;
+}
+
+function distPoli(q, pts) {
+  let m = Infinity;
+  for (let i = 1; i < pts.length; i++) {
+    const a = pts[i - 1], b = pts[i], dx = b.x - a.x, dy = b.y - a.y, l2 = dx * dx + dy * dy || 1;
+    const t = Math.max(0, Math.min(1, ((q.x - a.x) * dx + (q.y - a.y) * dy) / l2));
+    m = Math.min(m, Math.hypot(q.x - a.x - dx * t, q.y - a.y - dy * t));
+  }
+  return pts.length === 1 ? Math.hypot(q.x - pts[0].x, q.y - pts[0].y) : m;
+}
+
+/**
+ * Verifica que todas las bocas de un circuito esten unidas al tablero por canos (automaticos o manuales).
+ * Devuelve { sinTablero, sinSeccional, sueltos:[{id, circuito}] }.
+ */
+export function verificarCanos(p) {
+  const raiz = raizCanos(p);
+  const res = { sinTablero: !p.tablero, sinSeccional: !(p.seccionales || []).length, sueltos: [] };
+  if (!raiz) return res;
+  const TOL = 30;
+  for (const k of canos(p)) {
+    if (!k.circuito) continue;
+    const tr = k.tramos, n = tr.length;
+    const padre = tr.map((_, i) => i);
+    const raizDe = (i) => { while (padre[i] !== i) { padre[i] = padre[padre[i]]; i = padre[i]; } return i; };
+    for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {
+      const ext = (t) => [t[0], t[t.length - 1]];
+      if (ext(tr[i]).some((e) => distPoli(e, tr[j]) <= TOL) || ext(tr[j]).some((e) => distPoli(e, tr[i]) <= TOL)) padre[raizDe(i)] = raizDe(j);
+    }
+    const conectados = new Set(tr.map((t, i) => (distPoli(raiz, t) <= 45 ? raizDe(i) : -1)).filter((x) => x >= 0));
+    for (const q of p.puntos.filter((x) => x.circuito === k.circuito)) {
+      if (!tr.some((t, i) => conectados.has(raizDe(i)) && distPoli(q, t) <= 15)) res.sueltos.push({ id: q.id, circuito: k.circuito, tipo: q.tipo });
+    }
+  }
+  return res;
 }
 
 function simboloBase(tipo) {

@@ -28,7 +28,7 @@ const S = {
   sel: null,
   start: null, ultimoFin: null, inicioAhora: false,
   preview: null, cursor: null, dir: { x: 1, y: 0 }, orto: true,
-  elecKind: 'luz', circSel: {},
+  elecKind: 'luz', circSel: {}, canoTrazo: [],
   resalte: null,
   pointers: new Map(), pinch: null, drag: null, espacio: false,
   pedirClasificar: false, ambEdit: null, ambTipo: null,
@@ -177,6 +177,7 @@ function borrar(sel) {
     else if (sel.tipo === 'punto') p.puntos = p.puntos.filter((q) => q.id !== sel.id);
     else if (sel.tipo === 'tablero') delete p.tablero;
     else if (sel.tipo === 'seccional') p.seccionales = (p.seccionales || []).filter((s) => s.id !== sel.id);
+    else if (sel.tipo === 'caneria') p.canerias = (p.canerias || []).filter((m) => m.id !== sel.id);
   });
   if (S.sel && S.sel.id === sel.id) S.sel = null;
   renderProps();
@@ -336,19 +337,24 @@ function iconoSVG(tipo) {
   }).join('');
   return `<svg viewBox="-22 -22 44 44" fill="none" stroke="currentColor" stroke-width="2.2">${body}</svg>`;
 }
+function claveCirc() { return S.elecKind === 'cano' ? 'CANO' : (S.elecKind === 'tablero' || S.elecKind === 'seccional') ? 'IUG' : TIPOS_PUNTO[S.elecKind].circuito; }
 function actualizarPaleta() {
   $('#paletaBtns').innerHTML = Object.entries(TIPOS_PUNTO).map(([k, t]) =>
     `<button class="pbtn${k === S.elecKind ? ' on' : ''}" data-k="${k}">${iconoSVG(k)}<span>${t.nombre.replace('Tomacorriente', 'Toma')}</span></button>`).join('') +
     `<button class="pbtn${S.elecKind === 'tablero' ? ' on' : ''}"     data-k="tablero">${iconoSVG('tablero')}<span>Tablero principal</span></button>` +
-        `<button class="pbtn${S.elecKind === 'seccional' ? ' on' : ''}" data-k="seccional">${iconoSVG('seccional')}<span>Tablero seccional</span></button>`;
-      const tc = (S.elecKind === 'tablero' || S.elecKind === 'seccional') ? 'IUG' : TIPOS_PUNTO[S.elecKind].circuito;
-  const lista = circuitosDe(tc);
+        `<button class="pbtn${S.elecKind === 'seccional' ? ' on' : ''}" data-k="seccional">${iconoSVG('seccional')}<span>Tablero seccional</span></button>` +
+    `<button class="pbtn${S.elecKind === 'cano' ? ' on' : ''}" data-k="cano"><svg viewBox="-22 -22 44 44" fill="none" stroke="currentColor" stroke-width="3"><path d="M-16 10 C-4 10 -4 -10 16 -10"/></svg><span>Caño</span></button>`;
+  const tc = claveCirc();
+  $('#btnTerminarCano').hidden = S.elecKind !== 'cano';
+  if (S.elecKind !== 'cano') S.canoTrazo = [];
+  const lista = tc === 'CANO' ? P().circuitos : circuitosDe(tc);
   let val = S.circSel[tc];
   if (tc === 'TUE' && !val) val = '__nuevo';
+  if (tc === 'CANO' && (!val || val === '__nuevo')) val = lista[0] ? lista[0].id : '';
   if (!val || (val !== '__nuevo' && !lista.some((c) => c.id === val))) val = lista[0] ? lista[0].id : '__nuevo';
   S.circSel[tc] = val;
   $('#selCircuito').innerHTML = lista.map((c) => `<option value="${c.id}">${esc(c.nombre)}</option>`).join('') +
-    `<option value="__nuevo">+ Nuevo circuito ${tc}</option>`;
+    (tc === 'CANO' ? '' : `<option value="__nuevo">+ Nuevo circuito ${tc}</option>`);
   $('#selCircuito').value = val;
 }
 $('#paletaBtns').addEventListener('click', (e) => {
@@ -357,13 +363,33 @@ $('#paletaBtns').addEventListener('click', (e) => {
   S.elecKind = b.dataset.k; actualizarPaleta();
 });
 $('#selCircuito').addEventListener('change', (e) => {
-  S.circSel[(S.elecKind === 'tablero' || S.elecKind === 'seccional') ? 'IUG' : TIPOS_PUNTO[S.elecKind].circuito] = e.target.value;
+  S.circSel[claveCirc()] = e.target.value;
 });
 $('#btnCircuitos').addEventListener('click', () => abrirCircuitos());
 
 // Barra de muro
 $('#btnOrto').addEventListener('click', (e) => { S.orto = !S.orto; e.currentTarget.classList.toggle('on', S.orto); });
 $('#btnTerminar').addEventListener('click', terminarCadena);
+$('#btnTerminarCano').addEventListener('click', () => terminarCano());
+function terminarCano() {
+  const pts = S.canoTrazo || [];
+  S.canoTrazo = [];
+  const cid = S.circSel.CANO;
+  if (pts.length >= 2 && cid) {
+    let id;
+    modelo.mutar((p) => { id = uid(p, 'k'); (p.canerias = p.canerias || []).push({ id, circuito: cid, pts }); });
+    S.sel = { tipo: 'caneria', id }; renderProps(); toast('Caño agregado');
+  }
+  pedir();
+}
+function puntoCano(w, tol) {
+  const p = P();
+  const cand = [...p.puntos, ...(p.seccionales || []), ...(p.tablero ? [p.tablero] : [])];
+  let m = null;
+  for (const q of cand) { const d = dist(q, w); if (d <= Math.max(tol, 14) && (!m || d < m.d)) m = { x: q.x, y: q.y, d }; }
+  const r = m || gridSnap(w, 5);
+  return { x: r.x, y: r.y };
+}
 function terminarCadena() { S.start = null; S.preview = null; actualizarHint(); pedir(); }
 const DIRS = { l: { x: -1, y: 0 }, r: { x: 1, y: 0 }, u: { x: 0, y: -1 }, d: { x: 0, y: 1 } };
 function leerLargo() { return parseFloat(String($('#largo').value).replace(',', '.')); }
@@ -498,6 +524,7 @@ cv.addEventListener('pointermove', (e) => {
   } else if (S.tool === 'muro' && e.pointerType !== 'touch') {
     actualizarPreviewMuro(w, tol);
   } else if (S.tool === 'sel' || S.tool === 'elec' || S.tool === 'borrar') {
+    if (S.tool === 'elec' && S.elecKind === 'cano') S.cursor = puntoCano(w, tol);
     pedir();
   }
 });
@@ -525,6 +552,14 @@ function soltar(e) {
   const tol = dn.tol;
   if (d && d.empezo) { pedir(); return; }
   if (d && d.tipo === 'pan' && dn.moved) { return; }
+  if (S.tool === 'elec' && S.elecKind === 'cano') {
+    if (dn.moved) return;
+    const h = elementoEn(P(), modelo.derivados, w.x, w.y, tol);
+    if (!S.canoTrazo.length && h && h.tipo === 'caneria') { S.sel = { tipo: 'caneria', id: h.id }; renderProps(); }
+    else { S.canoTrazo.push(puntoCano(w, tol)); toast('Tocá otro punto · «Terminar caño» al final'); }
+    pedir();
+    return;
+  }
   if (S.tool === 'muro') {
     if (!d) return;
     const fin = snapMuro(w, S.start, tol);
@@ -559,6 +594,8 @@ cv.addEventListener('pointercancel', soltar);
 // Teclado
 document.addEventListener('keydown', (e) => {
   const enCampo = /INPUT|SELECT|TEXTAREA/.test(document.activeElement && document.activeElement.tagName);
+  if (e.key === 'Escape' && S.canoTrazo && S.canoTrazo.length) { S.canoTrazo = []; pedir(); return; }
+  if (e.key === 'Enter' && S.tool === 'elec' && S.elecKind === 'cano' && !enCampo) { terminarCano(); return; }
   if (e.key === 'Escape') { if (S.start) terminarCadena(); else if (S.sel) { S.sel = null; renderProps(); pedir(); } return; }
   if (enCampo || document.querySelector('dialog[open]')) return;
   if (e.code === 'Space') { S.espacio = true; e.preventDefault(); return; }
@@ -614,6 +651,10 @@ function renderProps() {
       ${t.circuito === 'TUE' ? `<label>Potencia (VA)<input id="pVA" type="number" inputmode="numeric" step="100" value="${q.va ?? t.va}"></label>` : ''}
       <button class="btn" data-p="rotar">Girar 90°</button>
       <button class="btn peligro" data-p="borrar">Borrar</button></div>`;
+  } else if (s.tipo === 'caneria') {
+    const m = (P().canerias || []).find((x) => x.id === s.id), c = m && P().circuitos.find((x) => x.id === m.circuito);
+    if (!m) { S.sel = null; props.hidden = true; return; }
+    html = `<div class="fila"><strong>Caño manual</strong><span class="ayuda">Circuito ${esc(c ? c.nombre : '?')}</span><button class="btn peligro" data-p="borrar">Borrar</button></div>`;
   } else if (s.tipo === 'seccional') {
     html = '<div class="fila"><strong>Tablero seccional</strong><span class="ayuda">Arrastralo para moverlo.</span><button class="btn" data-p="rotar">Girar 90°</button><button class="btn peligro" data-p="borrar">Borrar</button></div>';
   } else if (s.tipo === 'tablero') {
@@ -783,7 +824,9 @@ function corregir(f) {
     if (q) { S.sel = { tipo: 'punto', id: q.id }; setTool('sel'); S.sel = { tipo: 'punto', id: q.id }; renderProps(); }
   }
   if (f.herramienta) {
-    if (TIPOS_PUNTO[f.herramienta]) { S.elecKind = f.herramienta; setTool('elec'); } else setTool(f.herramienta);
+    if (f.herramienta === 'cano') { const q = f.id && P().puntos.find((x) => x.id === f.id); if (q && q.circuito) S.circSel.CANO = q.circuito; S.elecKind = 'cano'; setTool('elec'); }
+    else if (f.herramienta === 'tablero' || f.herramienta === 'seccional') { S.elecKind = f.herramienta; setTool('elec'); }
+    else if (TIPOS_PUNTO[f.herramienta]) { S.elecKind = f.herramienta; setTool('elec'); } else setTool(f.herramienta);
   }
   pedir();
 }
@@ -850,7 +893,7 @@ function bucle() {
     const dpr = window.devicePixelRatio || 1;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     dibujar(ctx, S.W, S.H, {
-      p: P(), derivados: modelo.derivados, v: S.view, sel: S.sel, preview: S.preview,
+      p: P(), derivados: modelo.derivados, v: S.view, sel: S.sel, preview: S.preview, canoTrazo: S.canoTrazo,
       cursor: S.tool === 'muro' || S.tool === 'elec' ? S.cursor : null, resalte: S.resalte,
     });
   }

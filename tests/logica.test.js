@@ -5,7 +5,7 @@ import { proyectoEjemplo, nuevoProyecto, sincronizarAmbientes } from '../js/mode
 import { cuadroDeCargas } from '../js/loads.js';
 import { revisarProyecto } from '../js/validator.js';
 import { generarDXF } from '../js/dxf.js';
-import { canos, simbolo } from '../js/plano.js';
+import { canos, simbolo, verificarCanos } from '../js/plano.js';
 import { generarSVGPagina } from '../js/print.js';
 
 const muro = (x1, y1, x2, y2) => ({ id: `${x1},${y1},${x2},${y2}`, x1, y1, x2, y2, esp: 15 });
@@ -111,13 +111,13 @@ test('PDF: página SVG con rótulo', () => {
 
 test('canos: un arbol por circuito desde el tablero', () => {
   const p = proyectoEjemplo();
-  const cs = canos(p);
+  const cs = canos(p).filter((k) => k.circuito);
   assert.equal(cs.length, p.circuitos.length);
   for (const c of cs) {
     const n = p.puntos.filter((q) => q.circuito === c.circuito).length;
     assert.equal(c.tramos.length, n);
     assert.ok(c.largo > 0);
-    if (p.circuitos.find((q) => q.id === c.circuito).tipo === 'IUG') assert.deepEqual(c.tramos[0][0], p.tablero);
+    if (p.circuitos.find((q) => q.id === c.circuito).tipo === 'IUG') assert.deepEqual({ x: c.tramos[0][0].x, y: c.tramos[0][0].y }, { x: p.seccionales[0].x, y: p.seccionales[0].y });
   }
 });
 
@@ -143,7 +143,7 @@ test('IUG: centros conectados primero y llaves bajan desde un centro', () => {
 test('tomas van por las paredes y cada circuito tiene etiqueta de cables y cano', () => {
   const p = proyectoEjemplo();
   p.circuitos.find((c) => c.tipo === 'TUG').cables = '2 x 4 + PE';
-  for (const k of canos(p)) {
+  for (const k of canos(p).filter((x) => x.circuito)) {
     assert.ok(k.etiqueta, k.nombre);
     assert.ok(k.etiqueta.cables && k.etiqueta.cano);
     const c = p.circuitos.find((q) => q.id === k.circuito);
@@ -151,9 +151,20 @@ test('tomas van por las paredes y cada circuito tiene etiqueta de cables y cano'
       if (c.cables) assert.equal(k.etiqueta.cables, '2 x 4 + PE');
       const lejos = k.tramos.flatMap((t) => t.slice(0, -1)).filter((q) => !p.muros.some((m) => {
         const L = Math.hypot(m.x2 - m.x1, m.y2 - m.y1), s = ((q.x - m.x1) * (m.x2 - m.x1) + (q.y - m.y1) * (m.y2 - m.y1)) / L;
-        return s > -10 && s < L + 10 && Math.abs((q.x - m.x1) * (m.y2 - m.y1) - (q.y - m.y1) * (m.x2 - m.x1)) / L < 12;
+        return s > -10 && s < L + 10 && Math.abs((q.x - m.x1) * (m.y2 - m.y1) - (q.y - m.y1) * (m.x2 - m.x1)) / L < 30;
       }));
       assert.equal(lejos.length, 0);
     }
   }
+});
+
+test('verificarCanos: detecta bocas sin cano y el cano manual las conecta', () => {
+  const p = proyectoEjemplo();
+  assert.equal(verificarCanos(p).sueltos.length, 0);
+  const c = p.circuitos.find((q) => q.tipo === 'TUG');
+  p.puntos.push({ id: 'zz', tipo: 'toma1', x: 2000, y: 2000, circuito: c.id });
+  assert.equal(verificarCanos(p).sueltos.length, 1);
+  const s = p.seccionales[0];
+  p.canerias = [{ id: 'k1', circuito: c.id, pts: [{ x: s.x, y: s.y }, { x: 2000, y: s.y }, { x: 2000, y: 2000 }] }];
+  assert.equal(verificarCanos(p).sueltos.length, 0);
 });

@@ -190,6 +190,13 @@ export function dibujar(ctx, W, H, e) {
     ctx.fillText(`${Math.round(L)} cm`, (a.x + b.x) / 2, (a.y + b.y) / 2 - 14 / v.z);
     ctx.beginPath(); ctx.arc(a.x, a.y, 5 / v.z, 0, Math.PI * 2); ctx.fill();
   }
+  if (e.canoTrazo && e.canoTrazo.length) {
+    const pts = e.cursor ? [...e.canoTrazo, e.cursor] : e.canoTrazo;
+    ctx.strokeStyle = TEMA.preview; ctx.lineWidth = 2.5 / v.z; ctx.setLineDash([6 / v.z, 4 / v.z]);
+    ctx.beginPath(); ctx.moveTo(pts[0].x, pts[0].y); for (const q of pts.slice(1)) ctx.lineTo(q.x, q.y); ctx.stroke();
+    ctx.setLineDash([]); ctx.fillStyle = TEMA.preview;
+    for (const q of e.canoTrazo) { ctx.beginPath(); ctx.arc(q.x, q.y, 4 / v.z, 0, Math.PI * 2); ctx.fill(); }
+  }
   // Cursor con snap
   if (e.cursor) {
     ctx.strokeStyle = TEMA.preview; ctx.lineWidth = 1.5 / v.z;
@@ -207,6 +214,13 @@ export function elementoEn(p, derivados, wx, wy, tol) {
   for (const q of p.puntos) {
     const d = Math.hypot(q.x - wx, q.y - wy);
     if (d <= Math.max(tol, 14) && (!mejor || d < mejor.d)) mejor = { tipo: 'punto', id: q.id, d };
+  }
+  if (mejor) return mejor;
+  for (const m of p.canerias || []) {
+    for (let i = 1; i < m.pts.length; i++) {
+      const pr = projectOnSegment(P, m.pts[i - 1], m.pts[i]);
+      if (pr.d <= Math.max(tol, 6) && (!mejor || pr.d < mejor.d)) mejor = { tipo: 'caneria', id: m.id, d: pr.d };
+    }
   }
   if (mejor) return mejor;
   for (const o of p.aberturas) {
