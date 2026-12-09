@@ -105,7 +105,7 @@ export function generarDXF(p, derivados = []) {
   }
   if (p.tablero) for (const pr of simbolo('tablero')) emitirPrimitiva(w, 'ELECTRICO', pr, p.tablero.x, p.tablero.y);
   for (const q of p.puntos) {
-    for (const pr of simbolo(q.tipo)) emitirPrimitiva(w, 'ELECTRICO', pr, q.x, q.y);
+    for (const pr of simbolo(q.tipo, q.rot)) emitirPrimitiva(w, 'ELECTRICO', pr, q.x, q.y);
     const c = p.circuitos.find((k) => k.id === q.circuito);
     if (c) w.texto('ELECTRICO', q.x, q.y + 22, 6, c.nombre);
   }

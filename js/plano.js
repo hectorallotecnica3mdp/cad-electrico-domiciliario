@@ -314,7 +314,7 @@ export function canos(p) {
   return out;
 }
 
-export function simbolo(tipo) {
+function simboloBase(tipo) {
   const sq = (h) => [
     { t: 'line', x1: -h, y1: -h, x2: h, y2: -h }, { t: 'line', x1: h, y1: -h, x2: h, y2: h },
     { t: 'line', x1: h, y1: h, x2: -h, y2: h }, { t: 'line', x1: -h, y1: h, x2: -h, y2: -h },
@@ -352,4 +352,19 @@ export function cotaMuro(m, desplaz = 28) {
     a: { x: m.x1 + n.x * desplaz * 0.6, y: m.y1 + n.y * desplaz * 0.6 },
     b: { x: m.x2 + n.x * desplaz * 0.6, y: m.y2 + n.y * desplaz * 0.6 },
   };
+}
+
+/** Símbolo girado rot grados (múltiplos de 90); el texto no gira. */
+export function simbolo(tipo, rot = 0) {
+  const base = simboloBase(tipo);
+  const g = ((rot % 360) + 360) % 360;
+  if (!g) return base;
+  const a = (g * Math.PI) / 180, c = Math.round(Math.cos(a)), sn = Math.round(Math.sin(a));
+  const R = (x, y) => [x * c - y * sn, x * sn + y * c];
+  return base.map((pr) => {
+    if (pr.t === 'line') { const [x1, y1] = R(pr.x1, pr.y1), [x2, y2] = R(pr.x2, pr.y2); return { ...pr, x1, y1, x2, y2 }; }
+    if (pr.t === 'circle') { const [x, y] = R(pr.x, pr.y); return { ...pr, x, y }; }
+    if (pr.t === 'arc') { const [cx, cy] = R(pr.cx, pr.cy); return { ...pr, cx, cy, a0: pr.a0 + a }; }
+    return pr;
+  });
 }

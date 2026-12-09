@@ -557,6 +557,7 @@ document.addEventListener('keydown', (e) => {
   else if (k === '+' || k === '=') zoomEn(S.W / 2, S.H / 2, 1.25);
   else if (k === '-') zoomEn(S.W / 2, S.H / 2, 0.8);
   else if (k === 'f') encuadrar();
+  else if (k === 'r') { if (S.sel && S.sel.tipo === 'punto') { modelo.mutar((p) => { const q = p.puntos.find((x) => x.id === S.sel.id); if (q) q.rot = ((q.rot || 0) + 90) % 360; }); pedir(); } }
   else if (k === 'enter' && S.tool === 'muro') $('#largo').focus();
 });
 document.addEventListener('keyup', (e) => { if (e.code === 'Space') S.espacio = false; });
@@ -596,6 +597,7 @@ function renderProps() {
     html = `<div class="fila"><strong>${t.nombre}</strong>
       <label>Circuito<select id="pCirc">${opts}${q.circuito && opts.includes(`value="${q.circuito}"`) ? '' : '<option value="" selected>(sin circuito)</option>'}</select></label>
       ${t.circuito === 'TUE' ? `<label>Potencia (VA)<input id="pVA" type="number" inputmode="numeric" step="100" value="${q.va ?? t.va}"></label>` : ''}
+      <button class="btn" data-p="rotar">Girar 90°</button>
       <button class="btn peligro" data-p="borrar">Borrar</button></div>`;
   } else if (s.tipo === 'tablero') {
     html = '<div class="fila"><strong>Tablero principal (TP)</strong><span class="ayuda">Los caños salen desde acá. Arrastralo para moverlo.</span><button class="btn peligro" data-p="borrar">Borrar</button></div>';
@@ -619,6 +621,7 @@ props.addEventListener('click', (e) => {
     case 'largo': setLargoMuro(s.id, parseFloat($('#pLargo').value)); break;
     case 'giro': modelo.mutar((p) => { const o = p.aberturas.find((x) => x.id === s.id); o.giro = -(o.giro || 1); }); break;
     case 'espejo': modelo.mutar((p) => { const o = p.aberturas.find((x) => x.id === s.id); o.espejo = !o.espejo; }); break;
+    case 'rotar': modelo.mutar((p) => { const q = p.puntos.find((x) => x.id === s.id); if (q) q.rot = ((q.rot || 0) + 90) % 360; }); break;
     case 'ambiente': abrirAmbiente(s.id); break;
   }
   pedir();

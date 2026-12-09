@@ -102,7 +102,7 @@ export function generarSVGPagina(p, derivados, escala, ahora = new Date()) {
   for (const q of p.puntos) {
     const cx = X(q.x), cy = Y(q.y);
     const g = [];
-    for (const pr of simbolo(q.tipo)) {
+    for (const pr of simbolo(q.tipo, q.rot)) {
       if (pr.t === 'line') g.push(`<line x1="${n2(pr.x1 * k)}" y1="${n2(pr.y1 * k)}" x2="${n2(pr.x2 * k)}" y2="${n2(pr.y2 * k)}"/>`);
       else if (pr.t === 'arc') g.push(`<path d="${arcoSVG(pr, k)}"/>`);
       else if (pr.t === 'circle') g.push(`<circle cx="${n2(pr.x * k)}" cy="${n2(pr.y * k)}" r="${n2(pr.r * k)}"/>`);

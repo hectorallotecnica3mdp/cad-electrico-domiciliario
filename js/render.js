@@ -152,7 +152,7 @@ export function dibujar(ctx, W, H, e) {
     }
     ctx.strokeStyle = color; ctx.fillStyle = color; ctx.lineWidth = 2 / v.z;
     ctx.beginPath();
-    for (const pr of simbolo(q.tipo)) if (pr.t !== 'text') prim(ctx, pr, esc, q.x, q.y);
+    for (const pr of simbolo(q.tipo, q.rot)) if (pr.t !== 'text') prim(ctx, pr, esc, q.x, q.y);
     ctx.stroke();
     if (q.tipo === 'interruptor' || q.tipo === 'combinacion') { ctx.beginPath(); ctx.arc(q.x, q.y, 5 * esc, 0, Math.PI * 2); ctx.fill(); }
     if (q.tipo === 'aire') {
