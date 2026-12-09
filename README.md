@@ -85,3 +85,7 @@ En *Settings -> Pages* elegi la rama `main` y la carpeta raiz (`/`); la app qued
 ### Cables por caño y paleta compacta
 - Con **Elegir**, tocá cualquier caño (incluso los retornos a lámparas) y en el panel cambiá *Cables* y *Caño* solo para ese tramo; vacío = valor del circuito.
 - En PC la paleta eléctrica es compacta a la izquierda; volvé a hacer clic en **Eléctrico** para ocultarla/mostrarla.
+
+## Ver el proyecto en el tablero (SED)
+
+El botón **Ver en tablero (SED)** (menú Exportar) abre el simulador https://tecnica3mardel.github.io/SED/ con los circuitos del plano: un térmico por circuito, bocas con sus llaves (simples/combinación/cruz), tomas con tierra y cargas especiales. Limitaciones: simplificado (una llave de mando por grupo de luces cercano); el proyecto viaja en la URL (#cad=...).

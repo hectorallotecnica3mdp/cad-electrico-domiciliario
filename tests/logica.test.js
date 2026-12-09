@@ -179,3 +179,13 @@ test('cables propios por caño: etiqueta extra solo en el caño modificado', () 
   assert.ok(k.etiquetas.some((e) => e.cables === '3 x 1,5 + PE' && e.cano === 'RS22'));
   assert.ok(k.etiquetas.some((e) => e.cables === '2 x 1,5 + PE') || k.etiquetas.length >= 1);
 });
+
+test('puente SED: descriptor y URL del proyecto de ejemplo', async () => {
+  const { descriptorSED, urlSED } = await import('../js/sed.js');
+  const d = descriptorSED(proyectoEjemplo());
+  assert.equal(d.v, 1);
+  assert.ok(d.circuitos.length >= 2);
+  assert.ok(d.circuitos.every((c) => c.puntos.length && c.proteccion > 0));
+  assert.match(urlSED(proyectoEjemplo()), /#cad=[\w-]+$/);
+  assert.equal(urlSED(nuevoProyecto()), null);
+});

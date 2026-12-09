@@ -9,6 +9,7 @@ import {
 import { cuadroDeCargas } from './loads.js';
 import { revisarProyecto } from './validator.js';
 import { generarDXF } from './dxf.js';
+import { urlSED } from './sed.js';
 import { ESCALAS, escalaSugerida, ajusteEscala, generarSVGPagina, htmlCuadroCargas } from './print.js';
 
 const $ = (s) => document.querySelector(s);
@@ -743,6 +744,7 @@ $('#dlgMenu').addEventListener('click', async (e) => {
     case 'ajustes': abrirAjustes(); break;
     case 'pdf': abrirPdf(); break;
     case 'dxf': descargar(`${nombreArchivo()}.dxf`, generarDXF(P(), modelo.derivados), 'application/dxf'); toast('DXF exportado (unidades: cm)'); break;
+    case 'sed': { const u = urlSED(P()); if (!u) toast('Asigná puntos eléctricos a circuitos antes de abrir el tablero'); else window.open(u, '_blank', 'noopener'); break; }
     case 'json': descargar(`${nombreArchivo()}.json`, JSON.stringify(P(), null, 2), 'application/json'); toast('Proyecto exportado'); break;
     case 'ejemplo':
       if (confirm('Se reemplaza el proyecto actual por el de ejemplo (podés deshacer). ¿Continuar?')) { modelo.reemplazar(proyectoEjemplo()); S.sel = null; encuadrar(); }
