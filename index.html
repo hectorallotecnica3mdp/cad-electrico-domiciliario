@@ -4,6 +4,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <meta name="theme-color" content="#0f1216">
+  <meta name="description" content="Mini-CAD para dibujar una vivienda y proyectar su instalación eléctrica domiciliaria (AEA 90364).">
+  <link rel="manifest" href="manifest.json">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="CAD Eléctrico">
   <title>CAD instalación eléctrica domiciliaria · AEA 90364</title>
   <link rel="stylesheet" href="css/style.css">
 </head>
@@ -51,6 +57,14 @@
     </div>
   </section>
 
+  <section id="barraMueble" class="panel" hidden>
+    <div class="fila">
+      <label>Mueble <select id="selMueble"></select></label>
+      <button id="btnCapas" class="btn">Panel de capas</button>
+    </div>
+    <p class="ayuda">Tocá el plano para colocar el mueble. Con «Elegir» podés arrastrarlo y girarlo.</p>
+  </section>
+
   <section id="paleta" class="panel" hidden>
     <div id="paletaBtns" class="fila scroll"></div>
     <div class="fila">
@@ -68,11 +82,11 @@
     <button data-tool="puerta" class="tool" aria-pressed="false"><span aria-hidden="true">🚪</span>Puerta</button>
     <button data-tool="ventana" class="tool" aria-pressed="false"><span aria-hidden="true">🪟</span>Ventana</button>
     <button data-tool="elec" class="tool" aria-pressed="false"><span aria-hidden="true">💡</span>Eléctrico</button>
+    <button data-tool="mueble" class="tool" aria-pressed="false"><span aria-hidden="true">🛋️</span>Mueble</button>
     <button data-tool="borrar" class="tool" aria-pressed="false"><span aria-hidden="true">🗑️</span>Borrar</button>
     <button id="btnMaestro" class="tool"><span aria-hidden="true">👷</span>Maestro<b id="badge" hidden>0</b></button>
   </nav>
 
-  <!-- Diálogos -->
   <dialog id="dlgMenu"><div class="dlg">
     <h2>Proyecto</h2>
     <div class="lista">
@@ -139,6 +153,18 @@
     <form method="dialog"><button class="btn primario">Listo</button></form>
   </div></dialog>
 
+  <dialog id="dlgCapas"><div class="dlg">
+    <h2>Capas</h2>
+    <p class="ayuda">Mostrá u ocultá partes del plano. Los muebles solo son visuales: no afectan el cuadro de cargas ni el validador.</p>
+    <label class="chk"><input type="checkbox" data-capa="muros"> Muros y aberturas</label>
+    <label class="chk"><input type="checkbox" data-capa="electrico"> Puntos eléctricos y tableros</label>
+    <label class="chk"><input type="checkbox" data-capa="canos"> Caños y cableado</label>
+    <label class="chk"><input type="checkbox" data-capa="cotas"> Cotas</label>
+    <label class="chk"><input type="checkbox" data-capa="ambientes"> Rótulos de ambientes</label>
+    <label class="chk"><input type="checkbox" data-capa="muebles"> Muebles</label>
+    <form method="dialog"><button class="btn primario">Listo</button></form>
+  </div></dialog>
+
   <dialog id="dlgPdf"><div class="dlg">
     <h2>Exportar PDF a escala</h2>
     <label>Escala <select id="pdfEscala"></select></label>
@@ -156,6 +182,7 @@
       <li><b>Muro:</b> tocá para empezar, tocá otra vez para fijar el fin (sigue encadenando). Escribí la medida exacta en cm y elegí la dirección con las flechas. «Terminar» o Esc corta la cadena.</li>
       <li><b>Mover vista:</b> arrastrá con un dedo en «Elegir» o con dos dedos en cualquier herramienta; pellizcá para zoom. En PC: rueda para zoom, botón central / Espacio + arrastrar para desplazar.</li>
       <li><b>Elegir:</b> tocá un muro, abertura o punto para editarlo. Arrastrá puntos y aberturas para moverlos, o los extremos de un muro seleccionado.</li>
+      <li><b>Mueble:</b> elegí el tipo en la barra y tocá el plano. Con «Elegir» podés arrastrarlo; con la tecla R lo girás 90°. El <b>Panel de capas</b> lo muestra u oculta.</li>
       <li><b>Ambientes:</b> al cerrar un recinto aparece «¿Qué pieza es?». Tocá un ambiente con «Elegir» para cambiarlo.</li>
       <li><b>Atajos PC:</b> V elegir · M muro · P puerta · W ventana · E eléctrico · B borrar · Supr eliminar selección · Ctrl+Z / Ctrl+Y · + / − zoom · F encuadrar · Esc cancelar.</li>
     </ul>
@@ -166,5 +193,12 @@
   <div id="printArea" aria-hidden="true"></div>
   <style id="pageStyle"></style>
   <script type="module" src="js/app.js"></script>
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
+    }
+  </script>
 </body>
 </html>
