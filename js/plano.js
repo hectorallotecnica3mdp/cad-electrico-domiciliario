@@ -257,8 +257,9 @@ export function canos(p) {
       carrilPared++;
       const resto = [...pts];
       const arbol = new Set();
-      if (raiz0) arbol.add(g.asign.get(raiz0));
-      else { const q0 = resto.shift(); arbol.add(g.asign.get(q0)); }
+      const dueno = new Map();
+      if (raiz0) { arbol.add(g.asign.get(raiz0)); dueno.set(g.asign.get(raiz0), raiz0); }
+      else { const q0 = resto.shift(); arbol.add(g.asign.get(q0)); dueno.set(g.asign.get(q0), q0); }
       while (resto.length) {
         let mejor = null;
         resto.forEach((q, i) => { const r = caminoPared(g, arbol, g.asign.get(q)); if (r && (!mejor || r.d < mejor.r.d)) mejor = { i, r }; });
@@ -267,10 +268,11 @@ export function canos(p) {
         const pa = mejor.r.path.map((k) => g.nodos[k]);
         const ult = pa[pa.length - 1];
         if (Math.hypot(ult.x - q.x, ult.y - q.y) > 250) continue; // demasiado lejos de un muro: se avisa
-        const poli = [...contornoPared(pa, dist, ref), { x: q.x, y: q.y }];
+        const org = dueno.get(mejor.r.path[0]);
+        const poli = [{ x: org.x, y: org.y }, ...contornoPared(pa, dist, ref), { x: q.x, y: q.y }];
         tramos.push(redondear(poli)); claves.push(q.id);
         largo += largoPoli(poli);
-        arbol.add(g.asign.get(q)); // solo se deriva desde bocas, nunca desde el medio de un cano
+        arbol.add(g.asign.get(q)); dueno.set(g.asign.get(q), q); // solo se deriva desde bocas, nunca desde el medio de un cano
       }
     } else {
       const esLlave = (q) => q.tipo === 'interruptor' || q.tipo === 'combinacion';
