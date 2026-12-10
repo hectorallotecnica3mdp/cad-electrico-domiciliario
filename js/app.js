@@ -380,6 +380,8 @@ function terminarCano() {
   const pts = S.canoTrazo || [];
   S.canoTrazo = [];
   const cid = S.circSel.CANO;
+  const enPunto = (q) => [...P().puntos, ...(P().seccionales || []), ...(P().tablero ? [P().tablero] : [])].some((z) => dist(z, q) < 0.5);
+  if (pts.length >= 2 && cid && !(enPunto(pts[0]) && enPunto(pts[pts.length - 1]))) { toast('Los caños solo se unen en bocas, tomas o tableros (no en Y). Empezá y terminá en un punto.'); pedir(); return; }
   if (pts.length >= 2 && cid) {
     let id;
     modelo.mutar((p) => { id = uid(p, 'k'); (p.canerias = p.canerias || []).push({ id, circuito: cid, pts }); });

@@ -270,7 +270,7 @@ export function canos(p) {
         const poli = [...contornoPared(pa, dist, ref), { x: q.x, y: q.y }];
         tramos.push(redondear(poli)); claves.push(q.id);
         largo += largoPoli(poli);
-        mejor.r.path.forEach((k) => arbol.add(k));
+        arbol.add(g.asign.get(q)); // solo se deriva desde bocas, nunca desde el medio de un cano
       }
     } else {
       const esLlave = (q) => q.tipo === 'interruptor' || q.tipo === 'combinacion';
