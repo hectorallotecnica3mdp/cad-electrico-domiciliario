@@ -253,7 +253,8 @@ export function canos(p) {
     } else if (c.tipo !== 'IUG' && g) {
       // Contorno de las paredes por el lado donde estan las bocas (a la altura de la cara del muro).
       const ref = { x: pts.reduce((s, q) => s + q.x, 0) / pts.length, y: pts.reduce((s, q) => s + q.y, 0) / pts.length };
-      const dist = ESPESOR / 2 + 3 + carrilPared * LANE;
+      const dist0 = ESPESOR / 2 + 3 + carrilPared * 22;
+      let kTramo = 0;
       carrilPared++;
       const resto = [...pts];
       const arbol = new Set();
@@ -269,6 +270,7 @@ export function canos(p) {
         const ult = pa[pa.length - 1];
         if (Math.hypot(ult.x - q.x, ult.y - q.y) > 250) continue; // demasiado lejos de un muro: se avisa
         const org = dueno.get(mejor.r.path[0]);
+        const dist = dist0 + (kTramo++ % 5) * 4; // cada caño en su propio carril: se superponen en la pared sin fundirse en uno solo
         const poli = [{ x: org.x, y: org.y }, ...contornoPared(pa, dist, ref), { x: q.x, y: q.y }];
         tramos.push(redondear(poli)); claves.push(q.id);
         largo += largoPoli(poli);

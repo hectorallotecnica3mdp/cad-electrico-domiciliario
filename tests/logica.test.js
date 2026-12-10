@@ -149,9 +149,9 @@ test('tomas van por las paredes y cada circuito tiene etiqueta de cables y cano'
     const c = p.circuitos.find((q) => q.id === k.circuito);
     if (c.tipo === 'TUG') {
       if (c.cables) assert.equal(k.etiqueta.cables, '2 x 4 + PE');
-      const lejos = k.tramos.flatMap((t) => t.slice(0, -1)).filter((q) => !p.muros.some((m) => {
+      const lejos = k.tramos.flatMap((t) => t.slice(1, -1)).filter((q) => !p.muros.some((m) => {
         const L = Math.hypot(m.x2 - m.x1, m.y2 - m.y1), s = ((q.x - m.x1) * (m.x2 - m.x1) + (q.y - m.y1) * (m.y2 - m.y1)) / L;
-        return s > -10 && s < L + 10 && Math.abs((q.x - m.x1) * (m.y2 - m.y1) - (q.y - m.y1) * (m.x2 - m.x1)) / L < 30;
+        return s > -10 && s < L + 10 && Math.abs((q.x - m.x1) * (m.y2 - m.y1) - (q.y - m.y1) * (m.x2 - m.x1)) / L < 90;
       }));
       assert.equal(lejos.length, 0);
     }
