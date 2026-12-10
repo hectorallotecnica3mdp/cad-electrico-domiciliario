@@ -1,5 +1,6 @@
 // Dibujo en Canvas 2D y pruebas de impacto (hit-testing).
 import { canos, dirMuro, tramosMuro, primitivasAbertura, simbolo, cotaMuro, puntoEnMuro, ESPESOR, intervaloAbertura } from './plano.js';
+import { primitivasMueble } from './muebles.js';
 import { projectOnSegment, pointInPolygon } from './geometry.js';
 import { nombreAmbiente } from './rules.js';
 
@@ -7,6 +8,7 @@ export const TEMA = {
   fondo: '#14171c', grilla: '#1f252d', grillaMayor: '#2b333d', muro: '#d7dde4', cota: '#7fd0ff',
   puerta: '#ffd400', ventana: '#7fd0ff', texto: '#e7edf3', sel: '#ffd400', preview: '#ffd400',
   ambiente: 'rgba(255,212,0,0.05)', resalte: 'rgba(255,212,0,0.28)',
+  mueble: '#9fb0c0', muebleSel: '#ffd400',
 };
 
 export function aPantalla(v, x, y) { return { x: (x - v.x) * v.z, y: (y - v.y) * v.z }; }
@@ -21,6 +23,7 @@ function prim(ctx, pr, esc, tx = 0, ty = 0) {
 
 export function dibujar(ctx, W, H, e) {
   const { p, derivados, v } = e;
+  const cap = p.capas || {};
   ctx.save();
   ctx.fillStyle = TEMA.fondo;
   ctx.fillRect(0, 0, W, H);
@@ -54,136 +57,167 @@ export function dibujar(ctx, W, H, e) {
   ctx.scale(v.z, v.z);
 
   // Ambientes
-  for (const a of derivados) {
-    ctx.beginPath();
-    a.poly.forEach((q, i) => (i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y)));
-    ctx.closePath();
-    ctx.fillStyle = e.resalte === a.id ? TEMA.resalte : TEMA.ambiente;
-    ctx.fill();
+  if (cap.ambientes !== false) {
+    for (const a of derivados) {
+      ctx.beginPath();
+      a.poly.forEach((q, i) => (i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y)));
+      ctx.closePath();
+      ctx.fillStyle = e.resalte === a.id ? TEMA.resalte : TEMA.ambiente;
+      ctx.fill();
+    }
+  }
+
+  // Muebles (debajo de muros y símbolos eléctricos)
+  if (cap.muebles) {
+    for (const mu of p.muebles || []) {
+      const sel = e.sel && e.sel.tipo === 'mueble' && e.sel.id === mu.id;
+      ctx.save();
+      ctx.translate(mu.x, mu.y);
+      ctx.rotate(((mu.rot || 0) * Math.PI) / 180);
+      ctx.strokeStyle = sel ? TEMA.muebleSel : TEMA.mueble;
+      ctx.lineWidth = (sel ? 2.2 : 1.2) / v.z;
+      ctx.setLineDash([]);
+      ctx.beginPath();
+      for (const pr of primitivasMueble(mu.tipo)) prim(ctx, pr, 1);
+      ctx.stroke();
+      ctx.restore();
+    }
   }
 
   // Muros
-  const selMuro = e.sel && e.sel.tipo === 'muro' ? e.sel.id : null;
-  for (const m of p.muros) {
-    const esp = m.esp || ESPESOR;
-    const L = dirMuro(m).L;
-    const tramos = tramosMuro(m, p.aberturas);
-    if (selMuro === m.id) {
-      ctx.strokeStyle = TEMA.sel; ctx.lineWidth = esp + 8 / v.z; ctx.lineCap = 'butt';
+  if (cap.muros !== false) {
+    const selMuro = e.sel && e.sel.tipo === 'muro' ? e.sel.id : null;
+    for (const m of p.muros) {
+      const esp = m.esp || ESPESOR;
+      const L = dirMuro(m).L;
+      const tramos = tramosMuro(m, p.aberturas);
+      if (selMuro === m.id) {
+        ctx.strokeStyle = TEMA.sel; ctx.lineWidth = esp + 8 / v.z; ctx.lineCap = 'butt';
+        ctx.beginPath();
+        for (const [s0, s1] of tramos) { const a = puntoEnMuro(m, s0), b = puntoEnMuro(m, s1); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); }
+        ctx.stroke();
+      }
+      ctx.strokeStyle = TEMA.muro; ctx.lineWidth = Math.max(esp, 3 / v.z); ctx.lineCap = 'butt';
       ctx.beginPath();
-      for (const [s0, s1] of tramos) { const a = puntoEnMuro(m, s0), b = puntoEnMuro(m, s1); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); }
+      for (const [s0, s1] of tramos) {
+        const a = puntoEnMuro(m, s0 - (s0 <= 0.01 ? esp / 2 : 0)), b = puntoEnMuro(m, s1 + (s1 >= L - 0.01 ? esp / 2 : 0));
+        ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y);
+      }
       ctx.stroke();
     }
-    ctx.strokeStyle = TEMA.muro; ctx.lineWidth = Math.max(esp, 3 / v.z); ctx.lineCap = 'butt';
-    ctx.beginPath();
-    for (const [s0, s1] of tramos) {
-      const a = puntoEnMuro(m, s0 - (s0 <= 0.01 ? esp / 2 : 0)), b = puntoEnMuro(m, s1 + (s1 >= L - 0.01 ? esp / 2 : 0));
-      ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y);
-    }
-    ctx.stroke();
   }
 
   // Aberturas
-  for (const o of p.aberturas) {
-    const m = p.muros.find((q) => q.id === o.muro);
-    if (!m) continue;
-    const sel = e.sel && e.sel.tipo === 'abertura' && e.sel.id === o.id;
-    ctx.strokeStyle = sel ? '#fff' : o.tipo === 'ventana' ? TEMA.ventana : TEMA.puerta;
-    ctx.lineWidth = (sel ? 2.5 : 1.5) / v.z;
-    ctx.beginPath();
-    for (const pr of primitivasAbertura(m, o)) prim(ctx, pr, 1);
-    ctx.stroke();
+  if (cap.muros !== false) {
+    for (const o of p.aberturas) {
+      const m = p.muros.find((q) => q.id === o.muro);
+      if (!m) continue;
+      const sel = e.sel && e.sel.tipo === 'abertura' && e.sel.id === o.id;
+      ctx.strokeStyle = sel ? '#fff' : o.tipo === 'ventana' ? TEMA.ventana : TEMA.puerta;
+      ctx.lineWidth = (sel ? 2.5 : 1.5) / v.z;
+      ctx.beginPath();
+      for (const pr of primitivasAbertura(m, o)) prim(ctx, pr, 1);
+      ctx.stroke();
+    }
   }
 
   // Cotas
-  const fs = 11 / v.z;
-  ctx.font = `${fs}px system-ui, sans-serif`;
-  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  for (const m of p.muros) {
-    if (dirMuro(m).L * v.z < 34) continue;
-    const c = cotaMuro(m, (m.esp || ESPESOR) / 2 + 9 / v.z + 6);
-    let ang = c.angulo;
-    if (ang > Math.PI / 2 || ang < -Math.PI / 2) ang += Math.PI;
-    ctx.save();
-    ctx.translate(c.x, c.y); ctx.rotate(ang);
-    ctx.fillStyle = TEMA.cota;
-    ctx.fillText(c.texto, 0, 0);
-    ctx.restore();
+  if (cap.cotas !== false) {
+    const fs = 11 / v.z;
+    ctx.font = `${fs}px system-ui, sans-serif`;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    for (const m of p.muros) {
+      if (dirMuro(m).L * v.z < 34) continue;
+      const c = cotaMuro(m, (m.esp || ESPESOR) / 2 + 9 / v.z + 6);
+      let ang = c.angulo;
+      if (ang > Math.PI / 2 || ang < -Math.PI / 2) ang += Math.PI;
+      ctx.save();
+      ctx.translate(c.x, c.y); ctx.rotate(ang);
+      ctx.fillStyle = TEMA.cota;
+      ctx.fillText(c.texto, 0, 0);
+      ctx.restore();
+    }
   }
 
   // Puntos eléctricos
   const esc = Math.max(1, 1.4 / v.z);
   // Canos de cada circuito
-  ctx.save();
-  ctx.lineWidth = 2.2 / v.z; ctx.lineJoin = 'round'; ctx.setLineDash([9 / v.z, 4 / v.z]);
-  for (const k of canos(p)) {
-    ctx.strokeStyle = k.color; ctx.globalAlpha = 0.9; ctx.beginPath();
-    for (const tr of k.tramos) { ctx.moveTo(tr[0].x, tr[0].y); for (let i = 1; i < tr.length; i++) ctx.lineTo(tr[i].x, tr[i].y); }
-    ctx.stroke();
-    const sl = e.sel && (e.sel.tipo === 'tramo' || e.sel.tipo === 'caneria') ? k.claves.indexOf(e.sel.id) : -1;
-    if (sl >= 0) {
-      const tr = k.tramos[sl];
-      ctx.save(); ctx.setLineDash([]); ctx.strokeStyle = TEMA.sel; ctx.globalAlpha = 0.5; ctx.lineWidth = 7 / v.z;
-      ctx.beginPath(); ctx.moveTo(tr[0].x, tr[0].y); for (let i = 1; i < tr.length; i++) ctx.lineTo(tr[i].x, tr[i].y); ctx.stroke(); ctx.restore();
-    }
-  }
-  ctx.restore();
-  if (v.z >= 0.25) {
-    ctx.save(); ctx.font = `600 ${11 / v.z}px system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+  if (cap.canos !== false) {
+    ctx.save();
+    ctx.lineWidth = 2.2 / v.z; ctx.lineJoin = 'round'; ctx.setLineDash([9 / v.z, 4 / v.z]);
     for (const k of canos(p)) {
-      for (const e of k.etiquetas || []) {
-      const d = 7.5 / v.z;
-      for (const [txt, sg] of [[e.cables, 1], [e.cano, -1]]) {
-        ctx.save(); ctx.translate(e.x + e.up.x * d * sg, e.y + e.up.y * d * sg); ctx.rotate(e.ang);
-        ctx.lineWidth = 3 / v.z; ctx.strokeStyle = '#0d1117'; ctx.strokeText(txt, 0, 0);
-        ctx.fillStyle = k.color; ctx.fillText(txt, 0, 0); ctx.restore();
-      }
+      ctx.strokeStyle = k.color; ctx.globalAlpha = 0.9; ctx.beginPath();
+      for (const tr of k.tramos) { ctx.moveTo(tr[0].x, tr[0].y); for (let i = 1; i < tr.length; i++) ctx.lineTo(tr[i].x, tr[i].y); }
+      ctx.stroke();
+      const sl = e.sel && (e.sel.tipo === 'tramo' || e.sel.tipo === 'caneria') ? k.claves.indexOf(e.sel.id) : -1;
+      if (sl >= 0) {
+        const tr = k.tramos[sl];
+        ctx.save(); ctx.setLineDash([]); ctx.strokeStyle = TEMA.sel; ctx.globalAlpha = 0.5; ctx.lineWidth = 7 / v.z;
+        ctx.beginPath(); ctx.moveTo(tr[0].x, tr[0].y); for (let i = 1; i < tr.length; i++) ctx.lineTo(tr[i].x, tr[i].y); ctx.stroke(); ctx.restore();
       }
     }
     ctx.restore();
-  }
-  const tabs = [...(p.tablero ? [['tablero', p.tablero]] : []), ...(p.seccionales || []).map((s) => ['seccional', s])];
-  for (const [tp, t] of tabs) {
-    ctx.strokeStyle = '#ffd400'; ctx.fillStyle = '#ffd400'; ctx.lineWidth = 2 / v.z;
-    const sy = simbolo(tp, t.rot);
-    ctx.beginPath();
-    for (const pr of sy) prim(ctx, pr, esc, t.x, t.y);
-    ctx.stroke();
-    ctx.beginPath();
-    for (const pr of sy) if (pr.t === 'poly') prim(ctx, pr, esc, t.x, t.y);
-    ctx.fill();
-  }
-  for (const q of p.puntos) {
-    const c = p.circuitos.find((k) => k.id === q.circuito);
-    const color = c ? c.color : '#ff3d3d';
-    const sel = e.sel && e.sel.tipo === 'punto' && e.sel.id === q.id;
-    if (sel) {
-      ctx.beginPath(); ctx.arc(q.x, q.y, 20 * esc, 0, Math.PI * 2);
-      ctx.fillStyle = 'rgba(255,212,0,0.25)'; ctx.fill();
+    if (v.z >= 0.25) {
+      ctx.save(); ctx.font = `600 ${11 / v.z}px system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+      for (const k of canos(p)) {
+        for (const e of k.etiquetas || []) {
+        const d = 7.5 / v.z;
+        for (const [txt, sg] of [[e.cables, 1], [e.cano, -1]]) {
+          ctx.save(); ctx.translate(e.x + e.up.x * d * sg, e.y + e.up.y * d * sg); ctx.rotate(e.ang);
+          ctx.lineWidth = 3 / v.z; ctx.strokeStyle = '#0d1117'; ctx.strokeText(txt, 0, 0);
+          ctx.fillStyle = k.color; ctx.fillText(txt, 0, 0); ctx.restore();
+        }
+        }
+      }
+      ctx.restore();
     }
-    ctx.strokeStyle = color; ctx.fillStyle = color; ctx.lineWidth = 2 / v.z;
-    ctx.beginPath();
-    for (const pr of simbolo(q.tipo, q.rot)) if (pr.t !== 'text') prim(ctx, pr, esc, q.x, q.y);
-    ctx.stroke();
-    if (q.tipo === 'interruptor' || q.tipo === 'combinacion') { ctx.beginPath(); ctx.arc(q.x, q.y, 5 * esc, 0, Math.PI * 2); ctx.fill(); }
-    if (q.tipo === 'aire') {
-      ctx.font = `bold ${8 * esc}px system-ui, sans-serif`; ctx.fillText('AA', q.x, q.y);
-      ctx.font = `${fs}px system-ui, sans-serif`;
+  }
+  if (cap.electrico !== false) {
+    const tabs = [...(p.tablero ? [['tablero', p.tablero]] : []), ...(p.seccionales || []).map((s) => ['seccional', s])];
+    for (const [tp, t] of tabs) {
+      ctx.strokeStyle = '#ffd400'; ctx.fillStyle = '#ffd400'; ctx.lineWidth = 2 / v.z;
+      const sy = simbolo(tp, t.rot);
+      ctx.beginPath();
+      for (const pr of sy) prim(ctx, pr, esc, t.x, t.y);
+      ctx.stroke();
+      ctx.beginPath();
+      for (const pr of sy) if (pr.t === 'poly') prim(ctx, pr, esc, t.x, t.y);
+      ctx.fill();
+    }
+    for (const q of p.puntos) {
+      const c = p.circuitos.find((k) => k.id === q.circuito);
+      const color = c ? c.color : '#ff3d3d';
+      const sel = e.sel && e.sel.tipo === 'punto' && e.sel.id === q.id;
+      if (sel) {
+        ctx.beginPath(); ctx.arc(q.x, q.y, 20 * esc, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(255,212,0,0.25)'; ctx.fill();
+      }
+      ctx.strokeStyle = color; ctx.fillStyle = color; ctx.lineWidth = 2 / v.z;
+      ctx.beginPath();
+      for (const pr of simbolo(q.tipo, q.rot)) if (pr.t !== 'text') prim(ctx, pr, esc, q.x, q.y);
+      ctx.stroke();
+      if (q.tipo === 'interruptor' || q.tipo === 'combinacion') { ctx.beginPath(); ctx.arc(q.x, q.y, 5 * esc, 0, Math.PI * 2); ctx.fill(); }
+      if (q.tipo === 'aire') {
+        ctx.font = `bold ${8 * esc}px system-ui, sans-serif`; ctx.fillText('AA', q.x, q.y);
+        ctx.font = `${11 / v.z}px system-ui, sans-serif`;
+      }
     }
   }
 
   // Rótulos de ambientes
-  for (const a of derivados) {
-    const nombre = a.nombre || (a.tipo ? nombreAmbiente(a.tipo) : 'Sin clasificar');
-    const tam = 13 / v.z;
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.font = `600 ${tam}px system-ui, sans-serif`;
-    ctx.fillStyle = a.tipo ? TEMA.texto : '#ff9d4d';
-    ctx.fillText(nombre, a.anchor.x, a.anchor.y - tam * 1.6);
-    ctx.font = `${tam * 0.85}px system-ui, sans-serif`;
-    ctx.fillStyle = '#9fb0c0';
-    ctx.fillText(`${a.m2.toFixed(2).replace('.', ',')} m²`, a.anchor.x, a.anchor.y - tam * 0.5);
-    ctx.fillText(`perím. ${(a.perimetro / 100).toFixed(2).replace('.', ',')} m`, a.anchor.x, a.anchor.y + tam * 0.7);
+  if (cap.ambientes !== false) {
+    for (const a of derivados) {
+      const nombre = a.nombre || (a.tipo ? nombreAmbiente(a.tipo) : 'Sin clasificar');
+      const tam = 13 / v.z;
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.font = `600 ${tam}px system-ui, sans-serif`;
+      ctx.fillStyle = a.tipo ? TEMA.texto : '#ff9d4d';
+      ctx.fillText(nombre, a.anchor.x, a.anchor.y - tam * 1.6);
+      ctx.font = `${tam * 0.85}px system-ui, sans-serif`;
+      ctx.fillStyle = '#9fb0c0';
+      ctx.fillText(`${a.m2.toFixed(2).replace('.', ',')} m²`, a.anchor.x, a.anchor.y - tam * 0.5);
+      ctx.fillText(`perím. ${(a.perimetro / 100).toFixed(2).replace('.', ',')} m`, a.anchor.x, a.anchor.y + tam * 0.7);
+    }
   }
 
   // Vista previa de muro
@@ -215,8 +249,7 @@ export function dibujar(ctx, W, H, e) {
 /**
  * Elemento bajo (wx,wy). tol en cm.
  * Prioridad: tableros, puntos, caños manuales, tramos automáticos (si !sinTramos),
- * aberturas, muros, ambiente.
- * En pointermove conviene pasar sinTramos=true para evitar recalcular canos(p).
+ * muebles (si capa activa), aberturas, muros, ambiente.
  */
 export function elementoEn(p, derivados, wx, wy, tol, sinTramos) {
   if (p.tablero && Math.hypot(p.tablero.x - wx, p.tablero.y - wy) <= 14 + tol) return { tipo: 'tablero', id: 'tablero' };
@@ -245,6 +278,20 @@ export function elementoEn(p, derivados, wx, wy, tol, sinTramos) {
           if (pr.d <= Math.max(tol * 0.6, 5) && (!mejor || pr.d < mejor.d)) mejor = { tipo: 'tramo', id, d: pr.d, circuito: k.circuito };
         }
       });
+    }
+    if (mejor) return mejor;
+  }
+  // Muebles: solo si la capa está visible.
+  if (p.capas && p.capas.muebles) {
+    for (const mu of p.muebles || []) {
+      const ang = -((mu.rot || 0) * Math.PI) / 180;
+      const dx = wx - mu.x, dy = wy - mu.y;
+      const lx = dx * Math.cos(ang) - dy * Math.sin(ang);
+      const ly = dx * Math.sin(ang) + dy * Math.cos(ang);
+      if (Math.abs(lx) <= mu.ancho / 2 + tol && Math.abs(ly) <= mu.alto / 2 + tol) {
+        const d = Math.max(Math.abs(lx) - mu.ancho / 2, Math.abs(ly) - mu.alto / 2);
+        if (!mejor || d < mejor.d) mejor = { tipo: 'mueble', id: mu.id, d };
+      }
     }
     if (mejor) return mejor;
   }

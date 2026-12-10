@@ -2,6 +2,7 @@
 import { Modelo, proyectoEjemplo, nuevoProyecto, uid } from './model.js';
 import { dist, wallLength, nearestWall, projectOnSegment, bbox, TOL } from './geometry.js';
 import { dirMuro, ESPESOR, simbolo, arcoSVG, cableadoCircuito } from './plano.js';
+import { CATALOGO_MUEBLES, mueblePorId } from './muebles.js';
 import { dibujar, elementoEn, aMundo } from './render.js';
 import {
   TIPOS_AMBIENTE, nombreAmbiente, TIPOS_PUNTO, TIPOS_CANO, CABLEADO_DEFECTO, COLORES_CIRCUITO, TIPOS_CIRCUITO, GRADOS,
@@ -73,6 +74,7 @@ function encuadrar(caja) {
     const pts = [];
     for (const m of P().muros) pts.push({ x: m.x1, y: m.y1 }, { x: m.x2, y: m.y2 });
     for (const q of P().puntos) pts.push({ x: q.x, y: q.y });
+    for (const mu of P().muebles || []) pts.push({ x: mu.x - mu.ancho / 2, y: mu.y - mu.alto / 2 }, { x: mu.x + mu.ancho / 2, y: mu.y + mu.alto / 2 });
     b = pts.length ? bbox(pts) : { x1: 0, y1: 0, x2: 900, y2: 600, w: 900, h: 600 };
   }
   const pad = 36;
@@ -130,6 +132,23 @@ function ubicarPunto(q, tipo, tolCm) {
   return gridSnap(q, 5);
 }
 
+// ---------- muebles ----------
+function colocarMueble(q) {
+  const idTipo = $('#selMueble').value;
+  const def = mueblePorId(idTipo);
+  const pos = gridSnap(q, 5);
+  let id;
+  modelo.mutar((p) => {
+    id = uid(p, 'mu');
+    (p.muebles = p.muebles || []).push({
+      id, tipo: def.id, x: pos.x, y: pos.y,
+      ancho: def.ancho, alto: def.alto, rot: 0,
+    });
+  });
+  S.sel = { tipo: 'mueble', id };
+  renderProps();
+}
+
 // ---------- operaciones del modelo ----------
 function commitMuro(a, b) {
   if (dist(a, b) < 5) return false;
@@ -177,6 +196,7 @@ function borrar(sel) {
       p.aberturas = p.aberturas.filter((a) => a.muro !== sel.id);
     } else if (sel.tipo === 'abertura') p.aberturas = p.aberturas.filter((a) => a.id !== sel.id);
     else if (sel.tipo === 'punto') p.puntos = p.puntos.filter((q) => q.id !== sel.id);
+    else if (sel.tipo === 'mueble') p.muebles = (p.muebles || []).filter((m) => m.id !== sel.id);
     else if (sel.tipo === 'tablero') delete p.tablero;
     else if (sel.tipo === 'seccional') p.seccionales = (p.seccionales || []).filter((s) => s.id !== sel.id);
     else if (sel.tipo === 'caneria') p.canerias = (p.canerias || []).filter((m) => m.id !== sel.id);
@@ -300,12 +320,13 @@ const AYUDAS = {
   puerta: 'Tocá un muro para colocar una puerta',
   ventana: 'Tocá un muro para colocar una ventana',
   elec: 'Elegí el punto y tocá el plano para colocarlo',
+  mueble: 'Elegí el mueble y tocá el plano para colocarlo',
   borrar: 'Tocá un elemento para borrarlo',
 };
 function setTool(t) {
   S.tool = t;
   if (t !== 'muro') { S.start = null; S.preview = null; }
-  if (t !== 'sel' && t !== 'elec' && t !== 'puerta' && t !== 'ventana') S.sel = null;
+  if (t !== 'sel' && t !== 'elec' && t !== 'puerta' && t !== 'ventana' && t !== 'mueble') S.sel = null;
   $$('.tool[data-tool]').forEach((b) => {
     const on = b.dataset.tool === t;
     b.classList.toggle('on', on);
@@ -313,6 +334,7 @@ function setTool(t) {
   });
   $('#barraMuro').hidden = t !== 'muro';
   $('#barraAb').hidden = !(t === 'puerta' || t === 'ventana');
+  $('#barraMueble').hidden = t !== 'mueble';
   if (t !== 'elec') S.paletaOculta = false;
   $('#paleta').hidden = t !== 'elec' || !!S.paletaOculta;
   if (t === 'puerta') $('#anchoNuevo').value = $('#anchoNuevo').dataset.p || 80;
@@ -377,6 +399,22 @@ $('#selCircuito').addEventListener('change', (e) => {
 });
 $('#btnCircuitos').addEventListener('click', () => abrirCircuitos());
 
+// Capas
+function abrirCapas() {
+  $$('#dlgCapas input[data-capa]').forEach((inp) => {
+    inp.checked = P().capas[inp.dataset.capa] !== false;
+  });
+  cerrarDialogos();
+  $('#dlgCapas').showModal();
+}
+$('#btnCapas').addEventListener('click', abrirCapas);
+$('#dlgCapas').addEventListener('change', (e) => {
+  const inp = e.target.closest('input[data-capa]');
+  if (!inp) return;
+  modelo.mutar((p) => { p.capas = p.capas || {}; p.capas[inp.dataset.capa] = inp.checked; });
+  pedir();
+});
+
 // Barra de muro
 $('#btnOrto').addEventListener('click', (e) => {
   S.orto = !S.orto;
@@ -391,9 +429,6 @@ function terminarCano() {
   S.canoTrazo = [];
   const cid = S.circSel.CANO;
   const enPunto = (q) => [...P().puntos, ...(P().seccionales || []), ...(P().tablero ? [P().tablero] : [])].some((z) => dist(z, q) < 0.5);
-  // Regla: al menos uno de los extremos debe estar en una boca/tablero.
-  // Antes se exigía que ambos lo estuvieran, lo que rechazaba trazos válidos
-  // que comenzaban o terminaban en una boca ya colocada.
   if (pts.length >= 2 && cid && !(enPunto(pts[0]) || enPunto(pts[pts.length - 1]))) {
     toast('El caño debe empezar o terminar en una boca, toma o tablero. Empezá o terminá sobre un punto.');
     pedir(); return;
@@ -463,7 +498,7 @@ cv.addEventListener('pointerdown', (e) => {
   const tol = S.down.tol;
   if (S.tool === 'sel' || S.tool === 'elec') {
     const hit = elementoEn(P(), modelo.derivados, w.x, w.y, tol);
-    if (S.tool === 'sel' && hit && (hit.tipo === 'punto' || hit.tipo === 'abertura' || hit.tipo === 'tablero' || hit.tipo === 'seccional')) {
+    if (S.tool === 'sel' && hit && (hit.tipo === 'punto' || hit.tipo === 'abertura' || hit.tipo === 'tablero' || hit.tipo === 'seccional' || hit.tipo === 'mueble')) {
       S.sel = { tipo: hit.tipo, id: hit.id }; renderProps();
       S.drag = { tipo: hit.tipo, id: hit.id, empezo: false };
     } else if (S.tool === 'sel' && S.sel && S.sel.tipo === 'muro') {
@@ -519,6 +554,13 @@ cv.addEventListener('pointermove', (e) => {
           const pos = ubicarPunto(w, q.tipo, tol);
           modelo.aplicar((p) => { const t = p.puntos.find((x) => x.id === d.id); t.x = pos.x; t.y = pos.y; });
         }
+      } else if (d.tipo === 'mueble' && dn.moved) {
+        const mu = (P().muebles || []).find((x) => x.id === d.id);
+        if (mu) {
+          if (!d.empezo) { modelo.checkpoint(); d.empezo = true; }
+          const pos = gridSnap(w, 5);
+          modelo.aplicar((p) => { const t = (p.muebles || []).find((x) => x.id === d.id); if (t) { t.x = pos.x; t.y = pos.y; } });
+        }
       } else if (d.tipo === 'abertura' && dn.moved) {
         const o = P().aberturas.find((x) => x.id === d.id);
         const m = o && P().muros.find((x) => x.id === o.muro);
@@ -545,10 +587,8 @@ cv.addEventListener('pointermove', (e) => {
       }
     }
   } else if (S.tool === 'muro') {
-    // Antes se excluía 'touch'; ahora el preview del muro también se actualiza en táctil.
     actualizarPreviewMuro(w, tol);
-  } else if (S.tool === 'sel' || S.tool === 'elec' || S.tool === 'borrar') {
-    // No calcular tramos automáticos en pointermove: solo el cursor de caño.
+  } else if (S.tool === 'sel' || S.tool === 'elec' || S.tool === 'borrar' || S.tool === 'mueble') {
     if (S.tool === 'elec' && S.elecKind === 'cano') S.cursor = puntoCano(w, tol);
     pedir();
   }
@@ -608,6 +648,9 @@ function soltar(e) {
   } else if (S.tool === 'elec') {
     if (hit && hit.tipo === 'punto') { S.sel = { tipo: 'punto', id: hit.id }; renderProps(); }
     else colocarPunto(w, tol);
+  } else if (S.tool === 'mueble') {
+    if (hit && hit.tipo === 'mueble') { S.sel = { tipo: 'mueble', id: hit.id }; renderProps(); }
+    else colocarMueble(w);
   } else if (S.tool === 'borrar') {
     if (hit && hit.tipo !== 'ambiente') { borrar({ tipo: hit.tipo, id: hit.id }); toast('Borrado · podés deshacer'); }
   }
@@ -634,7 +677,18 @@ document.addEventListener('keydown', (e) => {
   else if (k === '+' || k === '=') zoomEn(S.W / 2, S.H / 2, 1.25);
   else if (k === '-') zoomEn(S.W / 2, S.H / 2, 0.8);
   else if (k === 'f') encuadrar();
-  else if (k === 'r') { if (S.sel && ['punto', 'tablero', 'seccional'].includes(S.sel.tipo)) { modelo.mutar((p) => { const q = S.sel.tipo === 'tablero' ? p.tablero : S.sel.tipo === 'seccional' ? (p.seccionales || []).find((x) => x.id === S.sel.id) : p.puntos.find((x) => x.id === S.sel.id); if (q) q.rot = ((q.rot || 0) + 90) % 360; }); pedir(); } }
+  else if (k === 'r') {
+    if (S.sel && ['punto', 'tablero', 'seccional', 'mueble'].includes(S.sel.tipo)) {
+      modelo.mutar((p) => {
+        const q = S.sel.tipo === 'tablero' ? p.tablero
+          : S.sel.tipo === 'seccional' ? (p.seccionales || []).find((x) => x.id === S.sel.id)
+          : S.sel.tipo === 'mueble' ? (p.muebles || []).find((x) => x.id === S.sel.id)
+          : p.puntos.find((x) => x.id === S.sel.id);
+        if (q) q.rot = ((q.rot || 0) + 90) % 360;
+      });
+      pedir();
+    }
+  }
   else if (k === 'enter' && S.tool === 'muro') $('#largo').focus();
 });
 document.addEventListener('keyup', (e) => { if (e.code === 'Space') S.espacio = false; });
@@ -676,6 +730,14 @@ function renderProps() {
       ${t.circuito === 'TUE' ? `<label>Potencia (VA)<input id="pVA" type="number" inputmode="numeric" step="100" value="${q.va ?? t.va}"></label>` : ''}
       <button class="btn" data-p="rotar">Girar 90°</button>
       <button class="btn peligro" data-p="borrar">Borrar</button></div>`;
+  } else if (s.tipo === 'mueble') {
+    const mu = (p.muebles || []).find((x) => x.id === s.id);
+    if (!mu) { S.sel = null; props.hidden = true; return; }
+    const def = mueblePorId(mu.tipo);
+    html = `<div class="fila"><strong>${esc(def.nombre)}</strong>
+      <span class="ayuda">${mu.ancho}×${mu.alto} cm</span>
+      <button class="btn" data-p="rotar">Girar 90°</button>
+      <button class="btn peligro" data-p="borrar">Borrar</button></div>`;
   } else if (s.tipo === 'tramo' || s.tipo === 'caneria') {
     const m = s.tipo === 'caneria' ? (p.canerias || []).find((x) => x.id === s.id) : null;
     const q = s.tipo === 'tramo' ? p.puntos.find((x) => x.id === s.id) : null;
@@ -712,7 +774,13 @@ props.addEventListener('click', (e) => {
     case 'largo': setLargoMuro(s.id, parseFloat($('#pLargo').value)); break;
     case 'giro': modelo.mutar((p) => { const o = p.aberturas.find((x) => x.id === s.id); o.giro = -(o.giro || 1); }); break;
     case 'espejo': modelo.mutar((p) => { const o = p.aberturas.find((x) => x.id === s.id); o.espejo = !o.espejo; }); break;
-    case 'rotar': modelo.mutar((p) => { const q = s.tipo === 'tablero' ? p.tablero : s.tipo === 'seccional' ? (p.seccionales || []).find((x) => x.id === s.id) : p.puntos.find((x) => x.id === s.id); if (q) q.rot = ((q.rot || 0) + 90) % 360; }); break;
+    case 'rotar': modelo.mutar((p) => {
+      const q = s.tipo === 'tablero' ? p.tablero
+        : s.tipo === 'seccional' ? (p.seccionales || []).find((x) => x.id === s.id)
+        : s.tipo === 'mueble' ? (p.muebles || []).find((x) => x.id === s.id)
+        : p.puntos.find((x) => x.id === s.id);
+      if (q) q.rot = ((q.rot || 0) + 90) % 360;
+    }); break;
     case 'ambiente': abrirAmbiente(s.id); break;
   }
   pedir();
@@ -947,6 +1015,8 @@ window.addEventListener('resize', resize);
 if (!modelo.cargarGuardado()) modelo.reemplazar(proyectoEjemplo(), { historial: false });
 $('#nombre').value = P().nombre || '';
 $('#btnUndo').disabled = true; $('#btnRedo').disabled = true;
+// Catálogo de muebles
+$('#selMueble').innerHTML = CATALOGO_MUEBLES.map((m) => `<option value="${m.id}">${m.nombre} (${m.ancho}×${m.alto})</option>`).join('');
 resize();
 encuadrar();
 setTool('sel');
