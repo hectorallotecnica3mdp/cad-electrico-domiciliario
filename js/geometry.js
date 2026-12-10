@@ -51,7 +51,11 @@ export function projectOnSegment(p, a, b) {
   return { t, x, y, d: Math.hypot(p.x - x, p.y - y) };
 }
 
-/** Cruce propio (interior a ambos segmentos). Devuelve {x,y} o null. */
+/**
+ * Cruce propio (interior a ambos segmentos). Devuelve {x,y} o null.
+ * Nota: descarta cruces a menos de TOL de un extremo; los encuentros en T
+ * se detectan aparte con projectOnSegment en buildGraph.
+ */
 export function segmentCross(a, b, c, d) {
   const r = { x: b.x - a.x, y: b.y - a.y };
   const s = { x: d.x - c.x, y: d.y - c.y };
@@ -88,7 +92,9 @@ export function labelPoint(poly) {
       const len = xs[i + 1] - xs[i];
       if (!best || len > best.len) best = { len, x: (xs[i] + xs[i + 1]) / 2, y };
     }
-    if (best && dy === 0) break;
+    // Cortar en cuanto haya un candidato: probamos primero el centroide y
+    // luego desplazamientos por si el centroide cae fuera del polígono.
+    if (best) break;
   }
   return best ? { x: best.x, y: best.y } : { x: cx, y: cy };
 }

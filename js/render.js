@@ -212,7 +212,12 @@ export function dibujar(ctx, W, H, e) {
   ctx.restore();
 }
 
-/** Elemento bajo (wx,wy). tol en cm. Prioridad: punto, abertura, muro, ambiente. */
+/**
+ * Elemento bajo (wx,wy). tol en cm.
+ * Prioridad: tableros, puntos, caños manuales, tramos automáticos (si !sinTramos),
+ * aberturas, muros, ambiente.
+ * En pointermove conviene pasar sinTramos=true para evitar recalcular canos(p).
+ */
 export function elementoEn(p, derivados, wx, wy, tol, sinTramos) {
   if (p.tablero && Math.hypot(p.tablero.x - wx, p.tablero.y - wy) <= 14 + tol) return { tipo: 'tablero', id: 'tablero' };
   for (const s of p.seccionales || []) if (Math.hypot(s.x - wx, s.y - wy) <= 14 + tol) return { tipo: 'seccional', id: s.id };

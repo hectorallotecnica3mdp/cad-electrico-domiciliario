@@ -33,6 +33,7 @@ const S = {
   resalte: null,
   pointers: new Map(), pinch: null, drag: null, espacio: false,
   pedirClasificar: false, ambEdit: null, ambTipo: null,
+  paletaOculta: false,
   W: 0, H: 0, dirty: true,
 };
 
@@ -92,7 +93,7 @@ const centroVista = () => aMundo(S.view, S.W / 2, S.H / 2);
 
 // ---------- snap ----------
 const paso = () => P().paso || 10;
-const gridSnap = (q, s = paso()) => ({ x: Math.round(q.x / s) * s, y: Math.round(q.y / s) * s });
+const gridSnap = (q, s = paso()) => ({ x: r2(Math.round(q.x / s) * s), y: r2(Math.round(q.y / s) * s) });
 
 function nodoCercano(q, tolCm) {
   let best = null;
@@ -110,8 +111,8 @@ function snapMuro(q, inicio, tolCm) {
   if (inicio && S.orto) {
     const dx = q.x - inicio.x, dy = q.y - inicio.y;
     const g = paso();
-    if (Math.abs(dx) >= Math.abs(dy)) return { x: Math.round((inicio.x + Math.round(dx / g) * g) * 100) / 100, y: inicio.y };
-    return { x: inicio.x, y: Math.round((inicio.y + Math.round(dy / g) * g) * 100) / 100 };
+    if (Math.abs(dx) >= Math.abs(dy)) return { x: r2(inicio.x + Math.round(dx / g) * g), y: inicio.y };
+    return { x: inicio.x, y: r2(inicio.y + Math.round(dy / g) * g) };
   }
   return gridSnap(q);
 }
@@ -257,7 +258,7 @@ function abrirAmbiente(id) {
   S.ambEdit = id; S.ambTipo = a.tipo;
   $('#ambMedidas').textContent = `Superficie ${r1(a.m2)} m² · perímetro ${r1(a.perimetro / 100)} m`;
   $('#ambNombre').value = a.nombre || '';
-  $('#ambTipos').innerHTML = TIPOS_AMBIENTE.map((t) => `<button class="btn${t.id === a.tipo ? ' on' : ''}" data-tipo="${t.id}">${t.nombre}</button>`).join('');
+  $('#ambTipos').innerHTML = TIPOS_AMBIENTE.map((t) => `<button class="btn${t.id === a.tipo ? ' on' : ''}" data-tipo="${t.id}" aria-pressed="${t.id === a.tipo}">${t.nombre}</button>`).join('');
   cerrarDialogos();
   $('#dlgAmbiente').showModal();
 }
@@ -271,7 +272,7 @@ $('#ambTipos').addEventListener('click', (e) => {
   if (!b) return;
   const prev = S.ambTipo;
   S.ambTipo = b.dataset.tipo;
-  $$('#ambTipos button').forEach((x) => x.classList.toggle('on', x === b));
+  $$('#ambTipos button').forEach((x) => { const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-pressed', String(on)); });
   const nom = $('#ambNombre').value.trim();
   if (!nom || (prev && nom === nombreSugerido(prev, S.ambEdit))) $('#ambNombre').value = nombreSugerido(S.ambTipo, S.ambEdit);
 });
@@ -305,7 +306,11 @@ function setTool(t) {
   S.tool = t;
   if (t !== 'muro') { S.start = null; S.preview = null; }
   if (t !== 'sel' && t !== 'elec' && t !== 'puerta' && t !== 'ventana') S.sel = null;
-  $$('.tool[data-tool]').forEach((b) => b.classList.toggle('on', b.dataset.tool === t));
+  $$('.tool[data-tool]').forEach((b) => {
+    const on = b.dataset.tool === t;
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-pressed', String(on));
+  });
   $('#barraMuro').hidden = t !== 'muro';
   $('#barraAb').hidden = !(t === 'puerta' || t === 'ventana');
   if (t !== 'elec') S.paletaOculta = false;
@@ -340,15 +345,15 @@ function iconoSVG(tipo) {
     if (pr.t === 'circle') return `<circle cx="${f(pr.x)}" cy="${f(pr.y)}" r="${f(pr.r)}"/>`;
     return `<text x="0" y="3" font-size="8" text-anchor="middle" fill="currentColor" stroke="none">${pr.s}</text>`;
   }).join('');
-  return `<svg viewBox="-22 -22 44 44" fill="none" stroke="currentColor" stroke-width="2.2">${body}</svg>`;
+  return `<svg viewBox="-22 -22 44 44" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">${body}</svg>`;
 }
 function claveCirc() { return S.elecKind === 'cano' ? 'CANO' : (S.elecKind === 'tablero' || S.elecKind === 'seccional') ? 'IUG' : TIPOS_PUNTO[S.elecKind].circuito; }
 function actualizarPaleta() {
   $('#paletaBtns').innerHTML = Object.entries(TIPOS_PUNTO).map(([k, t]) =>
-    `<button class="pbtn${k === S.elecKind ? ' on' : ''}" data-k="${k}">${iconoSVG(k)}<span>${t.nombre.replace('Tomacorriente', 'Toma')}</span></button>`).join('') +
-    `<button class="pbtn${S.elecKind === 'tablero' ? ' on' : ''}"     data-k="tablero">${iconoSVG('tablero')}<span>Tablero principal</span></button>` +
-        `<button class="pbtn${S.elecKind === 'seccional' ? ' on' : ''}" data-k="seccional">${iconoSVG('seccional')}<span>Tablero seccional</span></button>` +
-    `<button class="pbtn${S.elecKind === 'cano' ? ' on' : ''}" data-k="cano"><svg viewBox="-22 -22 44 44" fill="none" stroke="currentColor" stroke-width="3"><path d="M-16 10 C-4 10 -4 -10 16 -10"/></svg><span>Caño</span></button>`;
+    `<button class="pbtn${k === S.elecKind ? ' on' : ''}" data-k="${k}" aria-pressed="${k === S.elecKind}">${iconoSVG(k)}<span>${t.nombre.replace('Tomacorriente', 'Toma')}</span></button>`).join('') +
+    `<button class="pbtn${S.elecKind === 'tablero' ? ' on' : ''}"     data-k="tablero" aria-pressed="${S.elecKind === 'tablero'}">${iconoSVG('tablero')}<span>Tablero principal</span></button>` +
+    `<button class="pbtn${S.elecKind === 'seccional' ? ' on' : ''}"   data-k="seccional" aria-pressed="${S.elecKind === 'seccional'}">${iconoSVG('seccional')}<span>Tablero seccional</span></button>` +
+    `<button class="pbtn${S.elecKind === 'cano' ? ' on' : ''}"        data-k="cano" aria-pressed="${S.elecKind === 'cano'}"><svg viewBox="-22 -22 44 44" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="M-16 10 C-4 10 -4 -10 16 -10"/></svg><span>Caño</span></button>`;
   const tc = claveCirc();
   $('#btnTerminarCano').hidden = S.elecKind !== 'cano';
   if (S.elecKind !== 'cano') S.canoTrazo = [];
@@ -373,15 +378,26 @@ $('#selCircuito').addEventListener('change', (e) => {
 $('#btnCircuitos').addEventListener('click', () => abrirCircuitos());
 
 // Barra de muro
-$('#btnOrto').addEventListener('click', (e) => { S.orto = !S.orto; e.currentTarget.classList.toggle('on', S.orto); });
+$('#btnOrto').addEventListener('click', (e) => {
+  S.orto = !S.orto;
+  e.currentTarget.classList.toggle('on', S.orto);
+  e.currentTarget.setAttribute('aria-pressed', String(S.orto));
+});
 $('#btnTerminar').addEventListener('click', terminarCadena);
 $('#btnTerminarCano').addEventListener('click', () => terminarCano());
+
 function terminarCano() {
   const pts = S.canoTrazo || [];
   S.canoTrazo = [];
   const cid = S.circSel.CANO;
   const enPunto = (q) => [...P().puntos, ...(P().seccionales || []), ...(P().tablero ? [P().tablero] : [])].some((z) => dist(z, q) < 0.5);
-  if (pts.length >= 2 && cid && !(enPunto(pts[0]) && enPunto(pts[pts.length - 1]))) { toast('Los caños solo se unen en bocas, tomas o tableros (no en Y). Empezá y terminá en un punto.'); pedir(); return; }
+  // Regla: al menos uno de los extremos debe estar en una boca/tablero.
+  // Antes se exigía que ambos lo estuvieran, lo que rechazaba trazos válidos
+  // que comenzaban o terminaban en una boca ya colocada.
+  if (pts.length >= 2 && cid && !(enPunto(pts[0]) || enPunto(pts[pts.length - 1]))) {
+    toast('El caño debe empezar o terminar en una boca, toma o tablero. Empezá o terminá sobre un punto.');
+    pedir(); return;
+  }
   if (pts.length >= 2 && cid) {
     let id;
     modelo.mutar((p) => { id = uid(p, 'k'); (p.canerias = p.canerias || []).push({ id, circuito: cid, pts }); });
@@ -528,9 +544,11 @@ cv.addEventListener('pointermove', (e) => {
         actualizarPreviewMuro(w, tol);
       }
     }
-  } else if (S.tool === 'muro' && e.pointerType !== 'touch') {
+  } else if (S.tool === 'muro') {
+    // Antes se excluía 'touch'; ahora el preview del muro también se actualiza en táctil.
     actualizarPreviewMuro(w, tol);
   } else if (S.tool === 'sel' || S.tool === 'elec' || S.tool === 'borrar') {
+    // No calcular tramos automáticos en pointermove: solo el cursor de caño.
     if (S.tool === 'elec' && S.elecKind === 'cano') S.cursor = puntoCano(w, tol);
     pedir();
   }
@@ -932,6 +950,7 @@ $('#btnUndo').disabled = true; $('#btnRedo').disabled = true;
 resize();
 encuadrar();
 setTool('sel');
+$('#btnOrto').setAttribute('aria-pressed', String(S.orto));
 actualizarBadge();
 requestAnimationFrame(bucle);
 
