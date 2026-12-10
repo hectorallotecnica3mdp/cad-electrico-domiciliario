@@ -15,7 +15,12 @@ input, select {
   background: var(--bg3); border: 1px solid var(--line); border-radius: 8px; padding: 9px 10px; min-height: 42px; user-select: text;
 }
 input:focus, select:focus { outline: 2px solid var(--acc); outline-offset: 0; }
+:focus-visible { outline: 2px solid var(--acc2); outline-offset: 2px; }
 [hidden] { display: none !important; }
+.sr-only {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden;
+  clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+}
 
 #top { display: flex; gap: 6px; align-items: center; padding: 6px 8px; background: var(--bg2); border-bottom: 2px solid var(--acc); }
 #nombre { flex: 1; min-width: 0; font-weight: 600; }
@@ -53,7 +58,7 @@ label.chk input { width: 24px; height: 24px; min-height: 0; }
 }
 .btn.primario { background: var(--acc); color: #111; border-color: var(--acc); }
 .btn.peligro { color: var(--bad); border-color: var(--bad); }
-.btn.tog.on { background: #3a3200; border-color: var(--acc); color: var(--acc); }
+.btn.tog.on, .btn[aria-pressed="true"] { background: #3a3200; border-color: var(--acc); color: var(--acc); }
 .flechas { display: flex; gap: 4px; }
 .flechas .ib { min-width: 48px; }
 
@@ -61,7 +66,7 @@ label.chk input { width: 24px; height: 24px; min-height: 0; }
   flex: 0 0 auto; min-width: 64px; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 8px; border-radius: 10px;
   border: 1px solid var(--line); background: var(--bg3); font-size: 11px; cursor: pointer;
 }
-#paletaBtns .pbtn.on { border-color: var(--acc); background: #3a3200; color: var(--acc); }
+#paletaBtns .pbtn.on, #paletaBtns .pbtn[aria-pressed="true"] { border-color: var(--acc); background: #3a3200; color: var(--acc); }
 #paletaBtns svg { width: 34px; height: 34px; }
 
 #tools { display: flex; background: var(--bg2); border-top: 2px solid var(--acc); padding-bottom: var(--safe-b); }
@@ -70,7 +75,7 @@ label.chk input { width: 24px; height: 24px; min-height: 0; }
   padding: 6px 2px; min-height: 58px; border: 0; background: transparent; font-size: 11px; color: var(--mut); cursor: pointer; touch-action: manipulation;
 }
 .tool span { font-size: 22px; line-height: 1; }
-.tool.on { color: var(--acc); background: #272300; box-shadow: inset 0 3px 0 var(--acc); }
+.tool.on, .tool[aria-pressed="true"] { color: var(--acc); background: #272300; box-shadow: inset 0 3px 0 var(--acc); }
 #badge { position: absolute; top: 3px; right: 18%; background: var(--bad); color: #fff; border-radius: 10px; font-size: 11px; padding: 1px 6px; }
 #badge.ok { background: var(--ok); color: #062; }
 
@@ -83,7 +88,7 @@ dialog::backdrop { background: rgba(0,0,0,.65); }
 .dlg .lista .btn { text-align: left; }
 .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .grid3 .btn { padding: 12px 4px; font-size: 14px; }
-.grid3 .btn.on { background: var(--acc); color: #111; border-color: var(--acc); }
+.grid3 .btn.on, .grid3 .btn[aria-pressed="true"] { background: var(--acc); color: #111; border-color: var(--acc); }
 .scrollx { overflow-x: auto; }
 .cerrar { width: 100%; }
 dialog form { margin: 0; }
