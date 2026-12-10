@@ -16,7 +16,7 @@
   </header>
 
   <main id="stage">
-    <canvas id="cv" aria-label="Plano"></canvas>
+    <canvas id="cv" role="img" aria-label="Plano de la instalación eléctrica" aria-describedby="hint"></canvas>
     <div id="hint" aria-live="polite"></div>
     <div id="zoomBtns">
       <button id="zIn" class="ib" aria-label="Acercar">+</button>
@@ -38,7 +38,7 @@
     </div>
     <div class="fila">
       <button id="btnLargoOk" class="btn primario">Trazar muro</button>
-      <button id="btnOrto" class="btn tog on">Orto</button>
+      <button id="btnOrto" class="btn tog on" aria-pressed="true">Orto</button>
       <button id="btnTerminar" class="btn">Terminar</button>
     </div>
     <p class="ayuda">Tocá el plano para empezar y volvé a tocar para cerrar cada muro. O escribí la medida exacta y elegí la dirección.</p>
@@ -63,13 +63,13 @@
   <section id="props" class="panel" hidden></section>
 
   <nav id="tools" aria-label="Herramientas">
-    <button data-tool="sel" class="tool on"><span>👆</span>Elegir</button>
-    <button data-tool="muro" class="tool"><span>🧱</span>Muro</button>
-    <button data-tool="puerta" class="tool"><span>🚪</span>Puerta</button>
-    <button data-tool="ventana" class="tool"><span>🪟</span>Ventana</button>
-    <button data-tool="elec" class="tool"><span>💡</span>Eléctrico</button>
-    <button data-tool="borrar" class="tool"><span>🗑️</span>Borrar</button>
-    <button id="btnMaestro" class="tool"><span>👷</span>Maestro<b id="badge" hidden>0</b></button>
+    <button data-tool="sel" class="tool on" aria-pressed="true"><span aria-hidden="true">👆</span>Elegir</button>
+    <button data-tool="muro" class="tool" aria-pressed="false"><span aria-hidden="true">🧱</span>Muro</button>
+    <button data-tool="puerta" class="tool" aria-pressed="false"><span aria-hidden="true">🚪</span>Puerta</button>
+    <button data-tool="ventana" class="tool" aria-pressed="false"><span aria-hidden="true">🪟</span>Ventana</button>
+    <button data-tool="elec" class="tool" aria-pressed="false"><span aria-hidden="true">💡</span>Eléctrico</button>
+    <button data-tool="borrar" class="tool" aria-pressed="false"><span aria-hidden="true">🗑️</span>Borrar</button>
+    <button id="btnMaestro" class="tool"><span aria-hidden="true">👷</span>Maestro<b id="badge" hidden>0</b></button>
   </nav>
 
   <!-- Diálogos -->
