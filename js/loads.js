@@ -1,7 +1,7 @@
 // Cuadro de cargas automático (lógica pura).
 import {
   TENSION, TIPOS_CIRCUITO, TIPOS_PUNTO, VA_BOCA_ILUMINACION, FACTOR_IUG, VA_TUG, VA_TUE_MIN,
-  dimensionarCircuito, simultaneidad, LIMITE_MONOFASICO_VA, DIFERENCIALES,
+  dimensionarCircuito, simultaneidad, LIMITE_MONOFASICO_VA, DIFERENCIALES, PROTECCIONES,
 } from './rules.js';
 
 /** Potencia (VA) de un circuito según las reglas de demanda. */
@@ -35,12 +35,14 @@ export function cuadroDeCargas(p) {
   const coef = simultaneidad(activos.length);
   const demandaVA = totalVA * coef;
   const corrienteTotal = demandaVA / TENSION;
-  const diferencial = DIFERENCIALES.find((d) => d >= corrienteTotal) || DIFERENCIALES[DIFERENCIALES.length - 1];
+  // El interruptor general protege la demanda; el diferencial debe soportar al menos esa corriente nominal.
+  const general = PROTECCIONES.find((x) => x >= corrienteTotal) || PROTECCIONES[PROTECCIONES.length - 1];
+  const diferencial = DIFERENCIALES.find((d) => d >= general) || DIFERENCIALES[DIFERENCIALES.length - 1];
   return {
     filas,
     totalBocas: filas.reduce((s, f) => s + f.bocas, 0),
     totalVA, coef, demandaVA, corrienteTotal,
-    diferencial,
+    general, diferencial,
     trifasico: demandaVA > LIMITE_MONOFASICO_VA,
   };
 }

@@ -1,5 +1,6 @@
 // Exportación a PDF a escala: genera páginas A4 (SVG en mm) para imprimir / "Guardar como PDF".
 import { arcoSVG, canos, dirMuro, tramosMuro, primitivasAbertura, simbolo, cotaMuro, puntoEnMuro, ESPESOR } from './plano.js';
+import { primitivasMuebleMundo } from './muebles.js';
 import { bbox } from './geometry.js';
 import { nombreAmbiente, gradoPorSuperficie } from './rules.js';
 
@@ -51,12 +52,26 @@ export function generarSVGPagina(p, derivados, escala, ahora = new Date()) {
   const oy = area.y + (area.h - ext.h * k) / 2 - ext.y1 * k;
   const X = (x) => n2(ox + x * k), Y = (y) => n2(oy + y * k);
   const out = [];
+  const cap = p.capas || {};
   const lin = (x1, y1, x2, y2, sw, extra = '') =>
     out.push(`<line x1="${X(x1)}" y1="${Y(y1)}" x2="${X(x2)}" y2="${Y(y2)}" stroke="#000" stroke-width="${n2(sw)}" ${extra}/>`);
 
   out.push(`<rect x="${MARGEN}" y="${MARGEN}" width="${W - 2 * MARGEN}" height="${H - 2 * MARGEN}" fill="none" stroke="#000" stroke-width="0.5"/>`);
 
-  for (const m of p.muros) {
+  if (cap.muebles) {
+    const g = [];
+    for (const mu of p.muebles || []) for (const pr of primitivasMuebleMundo(mu)) {
+      if (pr.t === 'line') g.push(`<line x1="${X(pr.x1)}" y1="${Y(pr.y1)}" x2="${X(pr.x2)}" y2="${Y(pr.y2)}"/>`);
+      else if (pr.t === 'circle') g.push(`<circle cx="${X(pr.x)}" cy="${Y(pr.y)}" r="${n2(pr.r * k)}"/>`);
+      else if (pr.t === 'arc') {
+        const x0 = pr.cx + pr.r * Math.cos(pr.a0), y0 = pr.cy + pr.r * Math.sin(pr.a0);
+        const x1 = pr.cx + pr.r * Math.cos(pr.a0 + pr.delta), y1 = pr.cy + pr.r * Math.sin(pr.a0 + pr.delta);
+        g.push(`<path d="M ${X(x0)} ${Y(y0)} A ${n2(pr.r * k)} ${n2(pr.r * k)} 0 0 ${pr.delta > 0 ? 1 : 0} ${X(x1)} ${Y(y1)}"/>`);
+      }
+    }
+    out.push(`<g stroke="#555" stroke-width="0.15" fill="none">${g.join('')}</g>`);
+  }
+  if (cap.muros !== false) for (const m of p.muros) {
     const { L, u, n } = dirMuro(m);
     const e = (m.esp || ESPESOR) / 2;
     for (const [s0, s1] of tramosMuro(m, p.aberturas)) {
@@ -65,7 +80,7 @@ export function generarSVGPagina(p, derivados, escala, ahora = new Date()) {
       lin(a.x, a.y, b.x, b.y, e * 2 * k, 'stroke-linecap="butt"');
     }
   }
-  for (const o of p.aberturas) {
+  if (cap.muros !== false) for (const o of p.aberturas) {
     const m = p.muros.find((q) => q.id === o.muro);
     if (!m) continue;
     for (const pr of primitivasAbertura(m, o)) {
@@ -77,13 +92,13 @@ export function generarSVGPagina(p, derivados, escala, ahora = new Date()) {
       }
     }
   }
-  for (const m of p.muros) {
+  if (cap.cotas !== false) for (const m of p.muros) {
     const c = cotaMuro(m, 30 + (m.esp || ESPESOR) / 2);
     let ang = (c.angulo * 180) / Math.PI;
     if (ang > 90 || ang < -90) ang += 180;
     out.push(`<text x="${X(c.x)}" y="${Y(c.y)}" font-size="2.4" text-anchor="middle" dominant-baseline="middle" transform="rotate(${n2(ang)} ${X(c.x)} ${Y(c.y)})" fill="#000">${esc(c.texto)}</text>`);
   }
-  for (const c of canos(p)) {
+  if (cap.canos !== false) for (const c of canos(p)) {
     const d = c.tramos.map((tr) => 'M' + tr.map((q) => `${X(q.x)} ${Y(q.y)}`).join(' L')).join(' ');
     out.push(`<path d="${d}" fill="none" stroke="#000" stroke-width="0.2" stroke-dasharray="1.2 0.6"/>`);
     for (const e of c.etiquetas || []) {
@@ -95,13 +110,13 @@ export function generarSVGPagina(p, derivados, escala, ahora = new Date()) {
     }
   }
   const tabs = [...(p.tablero ? [['tablero', p.tablero]] : []), ...(p.seccionales || []).map((s) => ['seccional', s])];
-  for (const [tp, t] of tabs) {
+  if (cap.electrico !== false) for (const [tp, t] of tabs) {
     const g = simbolo(tp, t.rot).map((pr) => pr.t === 'line'
       ? `<line x1="${n2(pr.x1 * k)}" y1="${n2(pr.y1 * k)}" x2="${n2(pr.x2 * k)}" y2="${n2(pr.y2 * k)}"/>`
       : `<polygon points="${pr.pts.map(([x, y]) => `${n2(x * k)},${n2(y * k)}`).join(' ')}" fill="#000"/>`).join('');
     out.push(`<g transform="translate(${X(t.x)} ${Y(t.y)})" stroke="#000" stroke-width="0.3" fill="none">${g}</g>`);
   }
-  for (const q of p.puntos) {
+  if (cap.electrico !== false) for (const q of p.puntos) {
     const cx = X(q.x), cy = Y(q.y);
     const g = [];
     for (const pr of simbolo(q.tipo, q.rot)) {
@@ -114,7 +129,7 @@ export function generarSVGPagina(p, derivados, escala, ahora = new Date()) {
     const c = p.circuitos.find((r) => r.id === q.circuito);
     if (c) out.push(`<text x="${cx}" y="${n2(cy + 17 * k + 1.2)}" font-size="1.6" text-anchor="middle" fill="#000">${esc(c.nombre)}</text>`);
   }
-  for (const a of derivados) {
+  if (cap.ambientes !== false) for (const a of derivados) {
     const nombre = a.nombre || nombreAmbiente(a.tipo);
     out.push(`<text x="${X(a.anchor.x)}" y="${Y(a.anchor.y - 14)}" font-size="3" font-weight="bold" text-anchor="middle" fill="#000">${esc(nombre.toUpperCase())}</text>`);
     out.push(`<text x="${X(a.anchor.x)}" y="${Y(a.anchor.y + 6)}" font-size="2.6" text-anchor="middle" fill="#000">${esc(a.m2.toFixed(2).replace('.', ','))} m²</text>`);
@@ -150,5 +165,5 @@ export function htmlCuadroCargas(cuadro) {
   const filas = cuadro.filas.map((f) =>
     `<tr><td>${esc(f.nombre)}</td><td>${f.tipo}</td><td>${f.bocas}</td><td>${Math.round(f.va)}</td><td>${r(f.corriente)}</td><td>${f.proteccion} A</td><td>${f.seccion} mm²</td><td>${Math.round(f.uso)} %</td></tr>`).join('');
   return `<table class="cc"><thead><tr><th>Circuito</th><th>Tipo</th><th>Bocas</th><th>Potencia (VA)</th><th>Corriente (A)</th><th>Térmica</th><th>Sección</th><th>% uso</th></tr></thead><tbody>${filas}</tbody>
-  <tfoot><tr><td colspan="2">Total</td><td>${cuadro.totalBocas}</td><td>${Math.round(cuadro.totalVA)}</td><td colspan="4">Demanda aprox. (simultaneidad ${cuadro.coef}): ${Math.round(cuadro.demandaVA)} VA — ${r(cuadro.corrienteTotal)} A — Diferencial sugerido ${cuadro.diferencial} A / 30 mA</td></tr></tfoot></table>`;
+  <tfoot><tr><td colspan="2">Total</td><td>${cuadro.totalBocas}</td><td>${Math.round(cuadro.totalVA)}</td><td colspan="4">Demanda aprox. (simultaneidad ${cuadro.coef}): ${Math.round(cuadro.demandaVA)} VA — ${r(cuadro.corrienteTotal)} A — Interruptor general ${cuadro.general} A — Diferencial sugerido ${cuadro.diferencial} A / 30 mA</td></tr></tfoot></table>`;
 }

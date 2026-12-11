@@ -91,7 +91,7 @@ export function dibujar(ctx, W, H, e) {
       ctx.lineWidth = (sel ? 2.2 : 1.2) / v.z;
       ctx.setLineDash([]);
       ctx.beginPath();
-      for (const pr of primitivasMueble(mu.tipo)) prim(ctx, pr, 1);
+      for (const pr of primitivasMueble(mu.tipo, mu.ancho, mu.alto)) prim(ctx, pr, 1);
       ctx.stroke();
       ctx.restore();
     }
@@ -265,23 +265,25 @@ export function dibujar(ctx, W, H, e) {
  * muebles (si capa activa), aberturas, muros, ambiente.
  */
 export function elementoEn(p, derivados, wx, wy, tol, sinTramos) {
-  if (p.tablero && Math.hypot(p.tablero.x - wx, p.tablero.y - wy) <= 14 + tol) return { tipo: 'tablero', id: 'tablero' };
-  for (const s of p.seccionales || []) if (Math.hypot(s.x - wx, s.y - wy) <= 14 + tol) return { tipo: 'seccional', id: s.id };
+  const cap = p.capas || {};
+  const ver = (k) => cap[k] !== false;
+  if (p.tablero && ver('electrico') && Math.hypot(p.tablero.x - wx, p.tablero.y - wy) <= 14 + tol) return { tipo: 'tablero', id: 'tablero' };
+  for (const s of ver('electrico') ? p.seccionales || [] : []) if (Math.hypot(s.x - wx, s.y - wy) <= 14 + tol) return { tipo: 'seccional', id: s.id };
   const P = { x: wx, y: wy };
   let mejor = null;
-  for (const q of p.puntos) {
+  for (const q of ver('electrico') ? p.puntos : []) {
     const d = Math.hypot(q.x - wx, q.y - wy);
     if (d <= Math.max(tol, 14) && (!mejor || d < mejor.d)) mejor = { tipo: 'punto', id: q.id, d };
   }
   if (mejor) return mejor;
-  for (const m of p.canerias || []) {
+  for (const m of ver('canos') ? p.canerias || [] : []) {
     for (let i = 1; i < m.pts.length; i++) {
       const pr = projectOnSegment(P, m.pts[i - 1], m.pts[i]);
       if (pr.d <= Math.max(tol, 6) && (!mejor || pr.d < mejor.d)) mejor = { tipo: 'caneria', id: m.id, d: pr.d };
     }
   }
   if (mejor) return mejor;
-  if (!sinTramos) {
+  if (!sinTramos && ver('canos')) {
     for (const k of canos(p)) {
       k.tramos.forEach((tr, ti) => {
         const id = k.claves[ti];
@@ -308,7 +310,7 @@ export function elementoEn(p, derivados, wx, wy, tol, sinTramos) {
     }
     if (mejor) return mejor;
   }
-  for (const o of p.aberturas) {
+  for (const o of ver('muros') ? p.aberturas : []) {
     const m = p.muros.find((r) => r.id === o.muro);
     if (!m) continue;
     const [s0, s1] = intervaloAbertura(m, o);
@@ -316,7 +318,7 @@ export function elementoEn(p, derivados, wx, wy, tol, sinTramos) {
     if (pr.d <= Math.max(tol, (m.esp || ESPESOR) / 2 + 4) && (!mejor || pr.d < mejor.d)) mejor = { tipo: 'abertura', id: o.id, d: pr.d };
   }
   if (mejor) return mejor;
-  for (const m of p.muros) {
+  for (const m of ver('muros') ? p.muros : []) {
     const pr = projectOnSegment(P, { x: m.x1, y: m.y1 }, { x: m.x2, y: m.y2 });
     if (pr.d <= Math.max(tol, (m.esp || ESPESOR) / 2) && (!mejor || pr.d < mejor.d)) mejor = { tipo: 'muro', id: m.id, d: pr.d, t: pr.t };
   }

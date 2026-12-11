@@ -2,11 +2,13 @@
 // El eje Y se invierte (en pantalla crece hacia abajo; en CAD hacia arriba).
 import { canos, dirMuro, tramosMuro, primitivasAbertura, simbolo, cotaMuro, puntoEnMuro, ESPESOR } from './plano.js';
 import { nombreAmbiente } from './rules.js';
+import { primitivasMuebleMundo } from './muebles.js';
 
 export const CAPAS = [
   { nombre: 'MUROS', color: 7 },
   { nombre: 'PUERTAS', color: 3 },
   { nombre: 'VENTANAS', color: 5 },
+  { nombre: 'MUEBLES', color: 9 },
   { nombre: 'ELECTRICO', color: 2 },
   { nombre: 'COTAS', color: 1 },
   { nombre: 'TEXTO', color: 8 },
@@ -100,6 +102,7 @@ export function generarDXF(p, derivados = []) {
     const capa = o.tipo === 'ventana' ? 'VENTANAS' : 'PUERTAS';
     for (const pr of primitivasAbertura(m, o)) emitirPrimitiva(w, capa, pr);
   }
+  for (const mu of p.muebles || []) for (const pr of primitivasMuebleMundo(mu)) emitirPrimitiva(w, 'MUEBLES', pr);
   for (const k of canos(p)) {
     for (const tr of k.tramos) for (let i = 1; i < tr.length; i++) w.linea('ELECTRICO', tr[i - 1].x, tr[i - 1].y, tr[i].x, tr[i].y);
     for (const e of k.etiquetas || []) {

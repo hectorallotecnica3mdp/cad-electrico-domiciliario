@@ -140,6 +140,7 @@ function colocarMueble(q) {
   let id;
   modelo.mutar((p) => {
     id = uid(p, 'mu');
+    p.capas = { ...(p.capas || {}), muebles: true };
     (p.muebles = p.muebles || []).push({
       id, tipo: def.id, x: pos.x, y: pos.y,
       ancho: def.ancho, alto: def.alto, rot: 0,
@@ -840,6 +841,10 @@ $('#dlgMenu').addEventListener('click', async (e) => {
     case 'nuevo':
       if (confirm('Se borra el proyecto actual (podés deshacer). ¿Continuar?')) { modelo.reemplazar(nuevoProyecto()); S.sel = null; S.start = null; encuadrar(); }
       break;
+    case 'instalar':
+      if (promptInstalar) { promptInstalar.prompt(); promptInstalar = null; }
+      else toast('En iPhone/iPad: tocá Compartir y «Agregar a inicio». En PC: ícono de instalar en la barra del navegador.');
+      break;
     case 'ayuda': abrir('#dlgAyuda'); break;
   }
 });
@@ -1016,7 +1021,8 @@ if (!modelo.cargarGuardado()) modelo.reemplazar(proyectoEjemplo(), { historial: 
 $('#nombre').value = P().nombre || '';
 $('#btnUndo').disabled = true; $('#btnRedo').disabled = true;
 // Catálogo de muebles
-$('#selMueble').innerHTML = CATALOGO_MUEBLES.map((m) => `<option value="${m.id}">${m.nombre} (${m.ancho}×${m.alto})</option>`).join('');
+$('#selMueble').innerHTML = [...new Set(CATALOGO_MUEBLES.map((m) => m.grupo))].map((g) =>
+  `<optgroup label="${g}">${CATALOGO_MUEBLES.filter((m) => m.grupo === g).map((m) => `<option value="${m.id}">${m.nombre} (${m.ancho}×${m.alto})</option>`).join('')}</optgroup>`).join('');
 resize();
 encuadrar();
 setTool('sel');
@@ -1026,3 +1032,10 @@ requestAnimationFrame(bucle);
 
 // Gancho para pruebas automáticas
 window.__cad = { modelo, S, encuadrar, setTool, prepararImpresion, abrirMaestro, abrirCuadro, GRADOS, TIPOS_CIRCUITO };
+
+// ---------- instalación como app (PWA) ----------
+let promptInstalar = null;
+const yaInstalada = () => window.matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); promptInstalar = e; $('#btnInstalar').hidden = false; });
+window.addEventListener('appinstalled', () => { promptInstalar = null; $('#btnInstalar').hidden = true; toast('App instalada'); });
+if (/iphone|ipad|ipod/i.test(navigator.userAgent) && !yaInstalada()) $('#btnInstalar').hidden = false;
