@@ -1,53 +1,53 @@
-# CAD eléctrico domiciliario (AEA 90364)
+# CAD elÃ©ctrico domiciliario (AEA 90364)
 
-Mini-CAD web para dibujar una vivienda y proyectar su instalación eléctrica domiciliaria en Argentina, siguiendo la reglamentación **AEA 90364** (parte 7-770 / 7-771). Pensado para **aprender**: dibujás muros, la app reconoce los ambientes, ubicás bocas y tomas, y "el maestro" revisa qué le falta al proyecto.
+Mini-CAD web para dibujar una vivienda y proyectar su instalaciÃ³n elÃ©ctrica domiciliaria en Argentina, siguiendo la reglamentaciÃ³n **AEA 90364** (parte 7-770 / 7-771). Pensado para **aprender**: dibujÃ¡s muros, la app reconoce los ambientes, ubicÃ¡s bocas y tomas, y "el maestro" revisa quÃ© le falta al proyecto.
 
-> ?? **Herramienta de aprendizaje.** No reemplaza el proyecto, el cálculo ni la dirección de un instalador/técnico matriculado. Los valores de la norma se tomaron de fuentes secundarias (ver más abajo); verificá siempre contra la edición vigente de la AEA.
+> âš ï¸ **Herramienta de aprendizaje.** No reemplaza el proyecto, el cÃ¡lculo ni la direcciÃ³n de un instalador/tÃ©cnico matriculado. Los valores de la norma se tomaron de fuentes secundarias (ver mÃ¡s abajo); verificÃ¡ siempre contra la ediciÃ³n vigente de la AEA.
 
-App estática: HTML + JavaScript vanilla (módulos ES) + Canvas. **Sin build ni dependencias.** Funciona en celular (táctil) y PC.
+App estÃ¡tica: HTML + JavaScript vanilla (mÃ³dulos ES) + Canvas. **Sin build ni dependencias.** Funciona en celular (tÃ¡ctil) y PC.
 
 ## Uso
 
-Abrí `index.html` servido por HTTP (los módulos ES no cargan desde `file://`):
+AbrÃ­ `index.html` servido por HTTP (los mÃ³dulos ES no cargan desde `file://`):
 
 ```bash
 python -m http.server 8000   # o: npx serve .
-# ? http://localhost:8000
+# â†’ http://localhost:8000
 ```
 
-Al abrir por primera vez se carga un **departamento de ejemplo** (54 m², conforme). El proyecto se guarda solo en `localStorage`.
+Al abrir por primera vez se carga un **departamento de ejemplo** (54 mÂ², conforme). El proyecto se guarda solo en `localStorage`.
 
 ### Herramientas (barra inferior)
 
-| Herramienta | Atajo | Qué hace |
+| Herramienta | Atajo | QuÃ© hace |
 |---|---|---|
 | Elegir | `V` | Seleccionar/editar; arrastrar puntos, aberturas y extremos de muro; arrastrar el fondo mueve la vista |
-| Muro | `M` | Tocar para iniciar, tocar para terminar (encadena). Escribí la **medida exacta en cm** y elegí la dirección con las flechas (o `Enter`) |
+| Muro | `M` | Tocar para iniciar, tocar para terminar (encadena). EscribÃ­ la **medida exacta en cm** y elegÃ­ la direcciÃ³n con las flechas (o `Enter`) |
 | Puerta / Ventana | `P` / `W` | Tocar un muro; el ancho se elige en el panel |
-| Eléctrico | `E` | Elegir tipo (luz, interruptor, toma simple/doble, aire acond., cocina/horno), circuito y tocar el plano |
+| ElÃ©ctrico | `E` | Elegir tipo (luz, interruptor, toma simple/doble, aire acond., cocina/horno), circuito y tocar el plano |
 | Borrar | `B` | Tocar el elemento |
-| Maestro | | Revisión según AEA; botón **Corregir** lleva al problema |
+| Maestro | | RevisiÃ³n segÃºn AEA; botÃ³n **Corregir** lleva al problema |
 
-Otros: pellizco para zoom, rueda del mouse, `+`/`-`, `F` encuadrar, `Ctrl+Z`/`Ctrl+Y`, `Supr`, `Esc`, espacio o botón derecho/central para mover la vista.
+Otros: pellizco para zoom, rueda del mouse, `+`/`-`, `F` encuadrar, `Ctrl+Z`/`Ctrl+Y`, `Supr`, `Esc`, espacio o botÃ³n derecho/central para mover la vista.
 
-Cuando un recinto se cierra aparece **"¿Qué pieza es?"** y se rotulan m² y perímetro (medidos al eje de los muros).
+Cuando un recinto se cierra aparece **"Â¿QuÃ© pieza es?"** y se rotulan mÂ² y perÃ­metro (medidos al eje de los muros).
 
-### Menú ?
-Cuadro de cargas · Circuitos · Ajustes (diferencial, puesta a tierra, paso de grilla) · **Exportar PDF** · **Exportar DXF** · Exportar/Importar JSON · Cargar ejemplo · Proyecto nuevo.
+### MenÃº â˜°
+Cuadro de cargas Â· Circuitos Â· Ajustes (diferencial, puesta a tierra, paso de grilla) Â· **Exportar PDF** Â· **Exportar DXF** Â· Exportar/Importar JSON Â· Cargar ejemplo Â· Proyecto nuevo.
 
-- **PDF**: A4 a escala elegible (1:20 … 1:200) con rótulo (proyecto, fecha, superficie, escala) y segunda hoja con el cuadro de cargas. Usa el diálogo de impresión del navegador ? "Guardar como PDF" (desactivá encabezados y usá escala 100 %).
-- **DXF**: formato R12 generado a mano, unidades en **cm**, capas `MUROS`, `PUERTAS`, `VENTANAS`, `ELECTRICO`, `COTAS`, `TEXTO`. Validado leyéndolo con `ezdxf`.
+- **PDF**: A4 a escala elegible (1:20 â€¦ 1:200) con rÃ³tulo (proyecto, fecha, superficie, escala) y segunda hoja con el cuadro de cargas. Usa el diÃ¡logo de impresiÃ³n del navegador â†’ "Guardar como PDF" (desactivÃ¡ encabezados y usÃ¡ escala 100 %).
+- **DXF**: formato R12 generado a mano, unidades en **cm**, capas `MUROS`, `PUERTAS`, `VENTANAS`, `ELECTRICO`, `COTAS`, `TEXTO`. Validado leyÃ©ndolo con `ezdxf`.
 
 ## Reglas de la norma: `js/rules.js`
-Todas las cifras (grados de electrificación, circuitos mínimos, puntos mínimos por ambiente, máx. 15 bocas por circuito, protecciones y secciones, demanda por circuito, simultaneidad) están en `js/rules.js` con comentarios de referencia (artículo/tabla). Cada valor se marca `[fuente]` o `[aproximado]`. Podés editarlo para adaptarlo a otra edición de la norma; los tests de `cad/tests` te avisan si algo se rompe.
+Todas las cifras (grados de electrificaciÃ³n, circuitos mÃ­nimos, puntos mÃ­nimos por ambiente, mÃ¡x. 15 bocas por circuito, protecciones y secciones, demanda por circuito, simultaneidad) estÃ¡n en `js/rules.js` con comentarios de referencia (artÃ­culo/tabla). Cada valor se marca `[fuente]` o `[aproximado]`. PodÃ©s editarlo para adaptarlo a otra ediciÃ³n de la norma; los tests de `cad/tests` te avisan si algo se rompe.
 
-**Fuentes y límites:** no se pudo acceder al texto oficial pago de la AEA; las cifras provienen de material técnico secundario que cita AEA 90364-7-770 (ed. 2017) y 7-771. Los valores marcados `[aproximado]` (p. ej. factores de simultaneidad, potencia típica de tomas especiales, límite de 7 kVA monofásico) deben confirmarse. No se modelan volúmenes de baño, secciones por longitud/caída de tensión ni cálculo de cortocircuito.
+**Fuentes y lÃ­mites:** no se pudo acceder al texto oficial pago de la AEA; las cifras provienen de material tÃ©cnico secundario que cita AEA 90364-7-770 (ed. 2017) y 7-771. Los valores marcados `[aproximado]` (p. ej. factores de simultaneidad, potencia tÃ­pica de tomas especiales, lÃ­mite de 7 kVA monofÃ¡sico) deben confirmarse. No se modelan volÃºmenes de baÃ±o, secciones por longitud/caÃ­da de tensiÃ³n ni cÃ¡lculo de cortocircuito.
 
 ## Tests
-Lógica pura (geometría, cuadro de cargas, validador, DXF, PDF), con Node = 18, desde la raíz del repo:
+LÃ³gica pura (geometrÃ­a, cuadro de cargas, validador, DXF, PDF), con Node = 18, desde la raÃ­z del repo:
 
 ```bash
-node --test tests/
+npm test
 ```
 
 ## Estructura
@@ -62,16 +62,16 @@ node --test tests/
 En *Settings -> Pages* elegi la rama `main` y la carpeta raiz (`/`); la app queda en `https://<usuario>.github.io/<repo>/`. Todas las rutas son relativas.
 
 
-## Símbolo O, tablero y caños
+## SÃ­mbolo O, tablero y caÃ±os
 
-- Los tomacorrientes se dibujan con el símbolo O (doble O para tomas dobles).
+- Los tomacorrientes se dibujan con el sÃ­mbolo O (doble O para tomas dobles).
 - Herramienta **Tablero**: ubica el tablero principal (TP); se puede arrastrar.
-- Los caños de cada circuito se trazan automáticamente (líneas punteadas del color del circuito, curvas desde el tablero, cada circuito en su propio carril para no superponerse). Son esquemáticos: no esquivan muros. Salen también en PDF y DXF (capa ELECTRICO).
+- Los caÃ±os de cada circuito se trazan automÃ¡ticamente (lÃ­neas punteadas del color del circuito, curvas desde el tablero, cada circuito en su propio carril para no superponerse). Son esquemÃ¡ticos: no esquivan muros. Salen tambiÃ©n en PDF y DXF (capa ELECTRICO).
 
 
-- **Llave de combinación** (dos palancas): comanda una misma luz desde dos puntos. En los circuitos IUG los caños unen primero los centros (bocas de luz) entre sí y desde cada centro se baja a las llaves.
+- **Llave de combinaciÃ³n** (dos palancas): comanda una misma luz desde dos puntos. En los circuitos IUG los caÃ±os unen primero los centros (bocas de luz) entre sÃ­ y desde cada centro se baja a las llaves.
 
-- **Cables y caño por circuito**: en ?? Circuitos cada circuito tiene los campos *Cables* (ej. `2 x 2,5 + PE`) y *Caño* (ej. `RS16`, `RP16`, `RSP16`; se puede escribir cualquiera). Se rotulan sobre el caño (cables arriba, tipo de caño abajo) en pantalla, PDF y DXF. Los valores por defecto están en `rules.js` y son aproximados.
+- **Cables y caÃ±o por circuito**: en ğŸ”Œ Circuitos cada circuito tiene los campos *Cables* (ej. `2 x 2,5 + PE`) y *CaÃ±o* (ej. `RS16`, `RP16`, `RSP16`; se puede escribir cualquiera). Se rotulan sobre el caÃ±o (cables arriba, tipo de caÃ±o abajo) en pantalla, PDF y DXF. Los valores por defecto estÃ¡n en `rules.js` y son aproximados.
 - **Tomas por las paredes**: los circuitos TUG/TUE se trazan siguiendo los muros desde el tablero (no por el centro del ambiente); los IUG unen los centros y bajan a las llaves.
 
 
@@ -89,3 +89,10 @@ En *Settings -> Pages* elegi la rama `main` y la carpeta raiz (`/`); la app qued
 ## Ver el proyecto en el tablero (SED)
 
 El botÃ³n **Ver en tablero (SED)** (menÃº Exportar) abre el simulador https://tecnica3mardel.github.io/SED/ con los circuitos del plano: un tÃ©rmico por circuito, bocas con sus llaves (simples/combinaciÃ³n/cruz), tomas con tierra y cargas especiales. Limitaciones: simplificado (una llave de mando por grupo de luces cercano); el proyecto viaja en la URL (#cad=...).
+
+## Muebles y capas
+- Herramienta **Mueble** (barra inferior): elegÃ­ el tipo (agrupados por ambiente) y tocÃ¡ el plano. Con Â«ElegirÂ» se arrastran; **R** los gira 90Â°; se puede cambiar el ancho y el fondo.
+- **Panel de capas**: muestra u oculta muros, cotas, ambientes, instalaciÃ³n elÃ©ctrica, caÃ±os y muebles. Lo que estÃ¡ oculto no se dibuja, no se puede seleccionar y no sale en el PDF. El DXF lleva todo, con los muebles en su propia capa `MUEBLES`.
+
+## Instalar como app
+Funciona como PWA (`manifest.json` + `sw.js` en la raÃ­z). En Chrome/Edge aparece el Ã­cono de instalar en la barra (o Â«ğŸ“² Instalar como appÂ» en el menÃº); en iPhone/iPad: Compartir â†’ Â«Agregar a inicioÂ». Sin internet sigue funcionando con la Ãºltima versiÃ³n visitada. Si agregÃ¡s archivos nuevos, sumalos a `PRECACHE` en `sw.js` y subÃ­ `CACHE`.

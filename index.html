@@ -100,6 +100,7 @@
       <button class="btn" data-acc="importar">📂 Importar proyecto (JSON)</button>
       <button class="btn" data-acc="ejemplo">🏠 Cargar proyecto de ejemplo</button>
       <button class="btn" data-acc="nuevo">🆕 Proyecto nuevo (vacío)</button>
+      <button class="btn" data-acc="instalar" id="btnInstalar" hidden>📲 Instalar como app</button>
       <button class="btn" data-acc="ayuda">❓ Ayuda y atajos</button>
     </div>
     <input id="fileImport" type="file" accept=".json,application/json" hidden>
@@ -196,7 +197,7 @@
   <script>
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js').catch(() => {});
+        navigator.serviceWorker.register('./sw.js').catch((err) => console.warn('Service worker no registrado:', err));
       });
     }
   </script>
