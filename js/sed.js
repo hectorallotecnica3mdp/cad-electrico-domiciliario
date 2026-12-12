@@ -5,7 +5,8 @@ export const URL_SED = 'https://tecnica3mardel.github.io/SED/';
 const TIPOS_SED = ['luz', 'interruptor', 'combinacion', 'toma1', 'toma2', 'aire', 'cocina'];
 
 export function descriptorSED(p) {
-  const filas = cuadroDeCargas(p).filas;
+  const cuadro = cuadroDeCargas(p);
+  const filas = cuadro.filas;
   const circuitos = [];
   for (const c of p.circuitos) {
     const puntos = p.puntos
@@ -16,9 +17,16 @@ export function descriptorSED(p) {
       }));
     if (!puntos.length) continue;
     const fila = filas.find((f) => f.id === c.id);
-    circuitos.push({ id: c.id, nombre: c.nombre, tipo: c.tipo, proteccion: fila?.proteccion || 10, puntos });
+    circuitos.push({
+      id: c.id, nombre: c.nombre, tipo: c.tipo, proteccion: fila?.proteccion || 10,
+      ...(cuadro.trifasico && fila?.fase ? { fase: fila.fase } : {}), puntos,
+    });
   }
-  return { v: 1, nombre: p.nombre || 'Proyecto', circuitos };
+  // v2: agrega el tipo de instalación y los calibres del general y el diferencial (SED arma el tablero tetrapolar).
+  return {
+    v: 2, nombre: p.nombre || 'Proyecto', sistema: cuadro.trifasico ? 'tri' : 'mono',
+    general: cuadro.general, diferencial: cuadro.diferencial, circuitos,
+  };
 }
 
 export function codificar(d) {
