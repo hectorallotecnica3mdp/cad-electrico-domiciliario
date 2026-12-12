@@ -112,7 +112,7 @@ table.cc tfoot td { font-weight: 700; background: var(--bg3); text-align: left; 
 h3 { margin: 10px 0 6px; font-size: 14px; color: var(--acc2); }
 
 .circ { display: grid; grid-template-columns: 40px 1fr 80px auto; gap: 6px; align-items: center; margin-bottom: 6px; }
-.circ .cab { grid-column: 1 / -1; display: grid; grid-template-columns: 52px 1fr; align-items: center; gap: 6px; font-size: 13px; color: var(--mut); }
+.circ .cab { grid-column: 1 / -1; display: grid; grid-template-columns: 52px 1fr auto; align-items: center; gap: 6px; font-size: 13px; color: var(--mut); }
 .circ { padding-bottom: 6px; border-bottom: 1px solid var(--line); }
 .circ input[type=color] { padding: 0; width: 40px; min-height: 40px; }
 .ayuda-lista { padding-left: 18px; margin: 0; display: flex; flex-direction: column; gap: 6px; font-size: 14px; }
@@ -142,3 +142,4 @@ code { background: var(--bg3); padding: 1px 5px; border-radius: 4px; }
   table.cc { font-size: 10pt; }
   table.cc th, table.cc td { border: 1px solid #000; color: #000; background: #fff; }
 }
+.chip { padding: 4px 10px; font-size: 12px; white-space: nowrap; color: var(--acc); border-color: var(--acc); }
