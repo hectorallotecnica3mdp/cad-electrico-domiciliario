@@ -96,3 +96,9 @@ El botón **Ver en tablero (SED)** (menú Exportar) abre el simulador https://te
 
 ## Instalar como app
 Funciona como PWA (`manifest.json` + `sw.js` en la raíz). En Chrome/Edge aparece el ícono de instalar en la barra (o «📲 Instalar como app» en el menú); en iPhone/iPad: Compartir → «Agregar a inicio». Sin internet sigue funcionando con la última versión visitada. Si agregás archivos nuevos, sumalos a `PRECACHE` en `sw.js` y subí `CACHE`.
+
+## Cuadro de cargas editable
+- **Tipo de instalación**: automática (trifásica si la demanda supera el límite), monofásica 220 V o trifásica 3×380/220 V. En trifásica cada circuito va a una fase (R, S o T, elegida o repartida automáticamente) y se muestra la carga y el desequilibrio por fase; el interruptor general se dimensiona con la fase más cargada.
+- **Por circuito**: térmica, sección y fase se pueden elegir a mano (si no, quedan en «Auto»). El validador avisa si la térmica no soporta la carga, supera el máximo del tipo de circuito o el cable no soporta la térmica.
+- **Generales**: interruptor general y diferencial manuales, y parámetros de cálculo (tensiones, VA por boca, factor IUG, VA de TUG y TUE, límite monofásico, simultaneidad). Se guardan en el proyecto (`config`).
+
