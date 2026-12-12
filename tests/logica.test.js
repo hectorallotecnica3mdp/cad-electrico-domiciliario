@@ -183,7 +183,7 @@ test('cables propios por caño: etiqueta extra solo en el caño modificado', () 
 test('puente SED: descriptor y URL del proyecto de ejemplo', async () => {
   const { descriptorSED, urlSED } = await import('../js/sed.js');
   const d = descriptorSED(proyectoEjemplo());
-  assert.equal(d.v, 1);
+  assert.equal(d.v, 2);
   assert.ok(d.circuitos.length >= 2);
   assert.ok(d.circuitos.every((c) => c.puntos.length && c.proteccion > 0));
   assert.match(urlSED(proyectoEjemplo()), /#cad=[\w-]+$/);
