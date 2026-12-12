@@ -187,4 +187,15 @@ export const CABLEADO_DEFECTO = {
   TUG: { cables: '2 x 2,5 + PE', cano: 'RS19' },
   TUE: { cables: '2 x 2,5 + PE', cano: 'RS19' },
 };
-export const TIPOS_CANO = ['RS16', 'RS19', 'RS22', 'RP16', 'RP19', 'RP22', 'RSP16'];
+export const TIPOS_CABLES = ['2 x 1,5 + PE', '2 x 2,5 + PE', '2 x 4 + PE', '2 x 6 + PE', '2 x 10 + PE'];
+// Caños según la designación de uso en obra, en los diámetros exteriores normalizados
+// (16, 19, 22, 25, 32, 38 y 51 mm = 5/8" a 2"):
+//   metálico: RL (liviano) y RS (semipesado) · plástico rígido: RP y RSP · corrugado: CL (liviano) y CSP (semipesado)
+// El campo sigue siendo de texto libre.
+const DIAMETROS_CANO = [[16, '5/8"'], [19, '3/4"'], [22, '7/8"'], [25, '1"'], [32, '1 1/4"'], [38, '1 1/2"'], [51, '2"']];
+export const CATALOGO_CANOS = [
+  ['RL', 'Metálico liviano'], ['RS', 'Metálico semipesado'],
+  ['RP', 'Plástico rígido'], ['RSP', 'Plástico rígido semipesado'],
+  ['CL', 'Corrugado liviano'], ['CSP', 'Corrugado semipesado'],
+].flatMap(([c, n]) => DIAMETROS_CANO.map(([d, p]) => ({ id: c + d, desc: `${n} ${p}` })));
+export const TIPOS_CANO = CATALOGO_CANOS.map((c) => c.id);

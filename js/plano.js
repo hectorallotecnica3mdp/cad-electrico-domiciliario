@@ -2,6 +2,8 @@
 // Todo en centímetros, sistema de pantalla (y hacia abajo).
 import { wallLength } from './geometry.js';
 import { CABLEADO_DEFECTO } from './rules.js';
+import { SECCIONES } from './rules.js';
+import { cuadroDeCargas } from './loads.js';
 
 export const ESPESOR = 15;
 
@@ -215,6 +217,16 @@ export function cableadoCircuito(c) {
   return { cables: (c.cables || '').trim() || d.cables, cano: (c.cano || '').trim() || d.cano };
 }
 
+/** Cableado sugerido de la alimentación tablero principal → seccional (según el interruptor general). [aproximado] */
+export function cableadoAlimentacion(p) {
+  const cg = cuadroDeCargas(p);
+  const sec = SECCIONES.find((s) => s.mm2 >= 4 && s.iz >= cg.general) || SECCIONES[SECCIONES.length - 1];
+  return {
+    cables: `${cg.trifasico ? 4 : 2} x ${String(sec.mm2).replace('.', ',')} + PE`,
+    cano: sec.mm2 <= 4 ? 'RS22' : sec.mm2 <= 6 ? 'RS25' : 'RS32',
+  };
+}
+
 /**
  * Canos (conductos) por circuito, con curvas suaves y un carril propio por circuito.
  *  - IUG: primero se conectan los centros (bocas de luz) entre si y desde cada centro se baja a las llaves.
@@ -337,14 +349,20 @@ export function canos(p) {
     tramos.forEach((t, i) => {
       const o = (p.cablesTramo || {})[claves[i]];
       const L = largoPoli(t);
-      if (i !== ppal && o && (o.cables || o.cano) && L > 25) etiquetas.push(mkEtq(t, L, 0.5, i));
+      const propio = o && (((o.cables || '').trim() && o.cables.trim() !== base.cables) || ((o.cano || '').trim() && o.cano.trim() !== base.cano));
+      if (i !== ppal && propio && L > 25) etiquetas.push(mkEtq(t, L, 0.5, i));
     });
     out.push({ circuito: c.id, color: c.color, nombre: c.nombre, tramos, claves, largo, etiqueta, etiquetas });  });
   // Alimentacion: del tablero principal (afuera) al seccional (adentro).
   const seccional = (p.seccionales || [])[0];
   if (p.tablero && seccional) {
     const a = { x: p.tablero.x, y: p.tablero.y }, b = { x: seccional.x, y: seccional.y };
-    out.push({ circuito: null, color: '#9aa4ad', nombre: 'Alimentación', tramos: [[a, b]], claves: [null], largo: Math.hypot(a.x - b.x, a.y - b.y), etiqueta: null, etiquetas: [] });
+    const L = Math.hypot(a.x - b.x, a.y - b.y), t = [a, b];
+    const d = cableadoAlimentacion(p), o = (p.cablesTramo || {}).alimentacion || {};
+    const pos = puntoA(t, L / 2), ang0 = Math.atan2(b.y - a.y, b.x - a.x);
+    const ang = Math.atan2(Math.sin(ang0 > Math.PI / 2 || ang0 <= -Math.PI / 2 ? ang0 + Math.PI : ang0), Math.cos(ang0 > Math.PI / 2 || ang0 <= -Math.PI / 2 ? ang0 + Math.PI : ang0));
+    const et = { x: pos.x, y: pos.y, ang, up: { x: Math.sin(ang), y: -Math.cos(ang) }, cables: (o.cables || '').trim() || d.cables, cano: (o.cano || '').trim() || d.cano };
+    out.push({ circuito: null, color: '#9aa4ad', nombre: 'Alimentación', tramos: [t], claves: ['alimentacion'], largo: L, etiqueta: L > 25 ? et : null, etiquetas: L > 25 ? [et] : [] });
   }
   return out;
 }

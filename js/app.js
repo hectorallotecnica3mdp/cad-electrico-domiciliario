@@ -1,11 +1,11 @@
 // Aplicación: interacción, herramientas, diálogos y exportaciones.
 import { Modelo, proyectoEjemplo, nuevoProyecto, uid } from './model.js';
 import { dist, wallLength, nearestWall, projectOnSegment, bbox, TOL } from './geometry.js';
-import { dirMuro, ESPESOR, simbolo, arcoSVG, cableadoCircuito } from './plano.js';
+import { dirMuro, ESPESOR, simbolo, arcoSVG, cableadoCircuito, cableadoAlimentacion } from './plano.js';
 import { CATALOGO_MUEBLES, mueblePorId } from './muebles.js';
 import { dibujar, elementoEn, aMundo } from './render.js';
 import {
-  TIPOS_AMBIENTE, nombreAmbiente, TIPOS_PUNTO, TIPOS_CANO, CABLEADO_DEFECTO, COLORES_CIRCUITO, TIPOS_CIRCUITO, GRADOS,
+  TIPOS_AMBIENTE, nombreAmbiente, TIPOS_PUNTO, TIPOS_CANO, CATALOGO_CANOS, TIPOS_CABLES, CABLEADO_DEFECTO, COLORES_CIRCUITO, TIPOS_CIRCUITO, GRADOS,
 } from './rules.js';
 import { cuadroDeCargas } from './loads.js';
 import { revisarProyecto } from './validator.js';
@@ -742,15 +742,17 @@ function renderProps() {
   } else if (s.tipo === 'tramo' || s.tipo === 'caneria') {
     const m = s.tipo === 'caneria' ? (p.canerias || []).find((x) => x.id === s.id) : null;
     const q = s.tipo === 'tramo' ? p.puntos.find((x) => x.id === s.id) : null;
+    const esAlim = s.id === 'alimentacion';
     const cid = m ? m.circuito : q && q.circuito;
     const c = p.circuitos.find((x) => x.id === cid);
-    if (!c) { S.sel = null; props.hidden = true; return; }
-    const o = (p.cablesTramo || {})[s.id] || {}, d = cableadoCircuito(c);
-    html = `<div class="fila"><strong>${m ? 'Caño manual' : 'Caño a ' + esc(TIPOS_PUNTO[q.tipo].nombre.toLowerCase())}</strong><span class="ayuda">Circuito ${esc(c.nombre)}</span></div>
-      <div class="fila"><label>Cables<input id="pTCables" type="text" value="${esc(o.cables || '')}" placeholder="${esc(d.cables)}" maxlength="30"></label>
+    if (!c && !esAlim) { S.sel = null; props.hidden = true; return; }
+    const o = (p.cablesTramo || {})[s.id] || {}, d = esAlim ? cableadoAlimentacion(p) : cableadoCircuito(c);
+    html = `<div class="fila"><strong>${esAlim ? 'Alimentación: tablero principal → seccional' : m ? 'Caño manual' : 'Caño a ' + esc(TIPOS_PUNTO[q.tipo].nombre.toLowerCase())}</strong><span class="ayuda">${esAlim ? 'Sugerido según el interruptor general' : 'Circuito ' + esc(c.nombre)}</span></div>
+      <div class="fila"><label>Cables<input id="pTCables" type="text" list="listaCables" value="${esc(o.cables || '')}" placeholder="${esc(d.cables)}" maxlength="30"></label>
       <label>Caño<input id="pTCano" type="text" list="listaCanos" value="${esc(o.cano || '')}" placeholder="${esc(d.cano)}" maxlength="12"></label>
       ${m ? '<button class="btn peligro" data-p="borrar">Borrar</button>' : ''}</div>
-      <p class="ayuda">Vacío = usa el del circuito. Solo este caño lleva los cables y el tipo que escribas.</p>`;
+      ${(!o.cables || !o.cano) ? `<div class="fila"><span class="ayuda">Sugerido, tocá para confirmar:</span>${!o.cables ? `<button class="btn chip" data-p="sug" data-f="cables">✓ ${esc(d.cables)}</button>` : ''}${!o.cano ? `<button class="btn chip" data-p="sug" data-f="cano">✓ ${esc(d.cano)}</button>` : ''}</div>` : ''}
+      <p class="ayuda">Vacío = usa el del circuito. Solo este caño lleva los cables y el tipo que confirmes o escribas.</p>`;
   } else if (s.tipo === 'seccional') {
     html = '<div class="fila"><strong>Tablero seccional</strong><span class="ayuda">Arrastralo para moverlo.</span><button class="btn" data-p="rotar">Girar 90°</button><button class="btn peligro" data-p="borrar">Borrar</button></div>';
   } else if (s.tipo === 'tablero') {
@@ -771,6 +773,13 @@ props.addEventListener('click', (e) => {
   if (!b || !S.sel) return;
   const s = S.sel;
   switch (b.dataset.p) {
+    case 'sug': {
+      const f = b.dataset.f, c = P().circuitos.find((x) => x.id === (s.tipo === 'caneria' ? (P().canerias || []).find((m) => m.id === s.id)?.circuito : (P().puntos.find((x2) => x2.id === s.id) || {}).circuito));
+      if ((!c && s.id !== 'alimentacion') || (f !== 'cables' && f !== 'cano')) break;
+      const val = (s.id === 'alimentacion' ? cableadoAlimentacion(P()) : cableadoCircuito(c))[f];
+      modelo.mutar((p) => { p.cablesTramo = p.cablesTramo || {}; (p.cablesTramo[s.id] = p.cablesTramo[s.id] || {})[f] = val; });
+      renderProps(); break;
+    }
     case 'borrar': borrar(s); break;
     case 'largo': setLargoMuro(s.id, parseFloat($('#pLargo').value)); break;
     case 'giro': modelo.mutar((p) => { const o = p.aberturas.find((x) => x.id === s.id); o.giro = -(o.giro || 1); }); break;
@@ -882,9 +891,9 @@ function renderCircuitos() {
     return `<div class="circ" data-id="${c.id}"><input type="color" value="${c.color}" data-f="color" aria-label="Color">
       <input type="text" value="${esc(c.nombre)}" data-f="nombre" maxlength="30" aria-label="Nombre">
       <span class="ayuda">${c.tipo} · ${n} pt.</span><button class="btn peligro" data-f="borrar" aria-label="Borrar circuito">✕</button>
-      <label class="cab">Cables<input type="text" value="${esc(c.cables || '')}" placeholder="${esc(CABLEADO_DEFECTO[c.tipo].cables)}" data-f="cables" maxlength="30"></label>
-      <label class="cab">Caño<input type="text" list="listaCanos" value="${esc(c.cano || '')}" placeholder="${esc(CABLEADO_DEFECTO[c.tipo].cano)}" data-f="cano" maxlength="12"></label></div>`;
-  }).join('') + (p.circuitos.length ? `<datalist id="listaCanos">${TIPOS_CANO.map((t) => `<option value="${t}">`).join('')}</datalist>` : '<p class="ayuda">Sin circuitos.</p>');
+      <label class="cab">Cables<input type="text" list="listaCables" value="${esc(c.cables || '')}" placeholder="${esc(CABLEADO_DEFECTO[c.tipo].cables)}" data-f="cables" maxlength="30">${c.cables ? '' : `<button class="btn chip" data-f="sug" data-c="cables">✓ Confirmar</button>`}</label>
+      <label class="cab">Caño<input type="text" list="listaCanos" value="${esc(c.cano || '')}" placeholder="${esc(CABLEADO_DEFECTO[c.tipo].cano)}" data-f="cano" maxlength="12">${c.cano ? '' : `<button class="btn chip" data-f="sug" data-c="cano">✓ Confirmar</button>`}</label></div>`;
+  }).join('') + (p.circuitos.length ? '' : '<p class="ayuda">Sin circuitos.</p>');
 }
 $('#circuitosHtml').addEventListener('change', (e) => {
   const row = e.target.closest('.circ'); if (!row) return;
@@ -892,6 +901,12 @@ $('#circuitosHtml').addEventListener('change', (e) => {
   modelo.mutar((p) => { const c = p.circuitos.find((x) => x.id === row.dataset.id); if (!c) return; if (f === 'color' || f === 'nombre') c[f] = e.target.value.trim() || c[f]; else if (f === 'cables' || f === 'cano') { const v = e.target.value.trim(); if (v) c[f] = v; else delete c[f]; } });
 });
 $('#circuitosHtml').addEventListener('click', (e) => {
+  const sug = e.target.closest('button[data-f="sug"]');
+  if (sug) {
+    const id = sug.closest('.circ').dataset.id, f = sug.dataset.c;
+    modelo.mutar((p) => { const c = p.circuitos.find((x) => x.id === id); if (c) c[f] = cableadoCircuito(c)[f]; });
+    renderCircuitos(); return;
+  }
   const b = e.target.closest('button[data-f="borrar"]'); if (!b) return;
   const id = b.closest('.circ').dataset.id;
   modelo.mutar((p) => { p.circuitos = p.circuitos.filter((c) => c.id !== id); p.puntos.forEach((q) => { if (q.circuito === id) q.circuito = null; }); });
@@ -1039,3 +1054,7 @@ const yaInstalada = () => window.matchMedia('(display-mode: standalone)').matche
 window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); promptInstalar = e; $('#btnInstalar').hidden = false; });
 window.addEventListener('appinstalled', () => { promptInstalar = null; $('#btnInstalar').hidden = true; toast('App instalada'); });
 if (/iphone|ipad|ipod/i.test(navigator.userAgent) && !yaInstalada()) $('#btnInstalar').hidden = false;
+
+// listas de sugerencias para los campos de cables y caño
+document.body.insertAdjacentHTML('beforeend',
+  `<datalist id="listaCanos">${CATALOGO_CANOS.map((t) => `<option value="${t.id}" label="${t.desc}">`).join('')}</datalist><datalist id="listaCables">${TIPOS_CABLES.map((t) => `<option value="${t}">`).join('')}</datalist>`);
