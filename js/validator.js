@@ -88,6 +88,15 @@ export function revisarProyecto(p, derivados) {
     if (f.excede) {
       falta(`Circuito ${f.nombre}: la corriente (${fmt(f.corriente)} A) supera la protección máxima de un circuito ${f.tipo}. Dividí la carga.`, `Máx. ${TIPOS_CIRCUITO[f.tipo].maxProt} A`, { tipo: 'circuito', id: f.id });
     }
+    if (f.subdimensionada) {
+      falta(`Circuito ${f.nombre}: la térmica elegida (${f.proteccion} A) es menor que la corriente de la carga (${fmt(f.corriente)} A).`, 'Protecciones', { tipo: 'circuito', id: f.id });
+    }
+    if (f.superaMax) {
+      falta(`Circuito ${f.nombre}: la térmica elegida (${f.proteccion} A) supera el máximo de un circuito ${f.tipo} (${TIPOS_CIRCUITO[f.tipo].maxProt} A).`, `Máx. ${TIPOS_CIRCUITO[f.tipo].maxProt} A`, { tipo: 'circuito', id: f.id });
+    }
+    if (f.secInsuficiente) {
+      falta(`Circuito ${f.nombre}: el cable de ${f.seccion} mm² no soporta la térmica de ${f.proteccion} A. Subí la sección.`, 'Protecciones', { tipo: 'circuito', id: f.id });
+    }
     if (f.bocas === 0 && f.interruptores === 0) {
       aviso(`Circuito ${f.nombre} no tiene puntos asignados.`, 'Buena práctica', { tipo: 'circuito', id: f.id });
     }
@@ -121,8 +130,19 @@ export function revisarProyecto(p, derivados) {
     falta('Falta la puesta a tierra (jabalina y conductor de protección PE en todos los circuitos).', 'AEA 90364 (puesta a tierra)', { tipo: 'ajustes' });
   }
 
-  if (cuadro.trifasico) {
-    aviso(`La demanda (${fmt(cuadro.demandaVA / 1000)} kVA) supera 7 kVA: se recomienda suministro trifásico.`, 'Aproximado', { tipo: 'circuitos' });
+  if (cuadro.sugiereTri && cuadro.sistema === 'mono') {
+    aviso(`La demanda (${fmt(cuadro.demandaVA / 1000)} kVA) supera ${fmt(cuadro.config.limiteMonoVA / 1000)} kVA y elegiste instalación monofásica: se recomienda suministro trifásico.`, 'Aproximado', { tipo: 'circuitos' });
+  } else if (cuadro.sugiereTri && cuadro.config.sistema === 'auto') {
+    aviso(`La demanda (${fmt(cuadro.demandaVA / 1000)} kVA) supera ${fmt(cuadro.config.limiteMonoVA / 1000)} kVA: se recomienda suministro trifásico.`, 'Aproximado', { tipo: 'circuitos' });
+  }
+  if (cuadro.trifasico && cuadro.desequilibrio > 20) {
+    aviso(`Las fases están desequilibradas (${fmt(cuadro.desequilibrio)} %): repartí mejor los circuitos entre R, S y T.`, 'Aproximado', { tipo: 'circuitos' });
+  }
+  if (cuadro.generalSubdim) {
+    falta(`El interruptor general (${cuadro.general} A) es menor que la corriente de demanda (${fmt(cuadro.corrienteTotal)} A).`, 'Protecciones', { tipo: 'circuitos' });
+  }
+  if (cuadro.diferencialSubdim) {
+    falta(`El diferencial (${cuadro.diferencial} A) debe ser de al menos ${cuadro.general} A, igual que el interruptor general.`, 'Protecciones', { tipo: 'circuitos' });
   }
   if (!p.aberturas.some((o) => o.tipo === 'puerta')) {
     aviso('El plano no tiene puertas.', 'Plano', { tipo: 'general', herramienta: 'puerta' });

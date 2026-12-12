@@ -11,6 +11,7 @@ export function nuevoProyecto(nombre = 'Proyecto nuevo') {
     escala: 50,
     paso: 10,
     ajustes: { diferencial: false, pat: false },
+    config: {},
     muros: [],
     aberturas: [],
     puntos: [],
@@ -36,6 +37,7 @@ export function validarProyecto(d) {
   const base = nuevoProyecto();
   const p = { ...base, ...d };
   p.ajustes = { ...base.ajustes, ...(d.ajustes || {}) };
+  p.config = { ...base.config, ...(d.config && typeof d.config === 'object' ? d.config : {}) };
   p.capas = { ...base.capas, ...(d.capas || {}) };
   p.aberturas = Array.isArray(d.aberturas) ? d.aberturas : [];
   p.muebles = Array.isArray(d.muebles) ? d.muebles : [];

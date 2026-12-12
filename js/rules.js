@@ -85,6 +85,18 @@ export function simultaneidad(nCircuitos) {
 // Si la carga supera 7 kVA / 32 A monofásico se recomienda trifásico [fuente 1].
 export const LIMITE_MONOFASICO_VA = 7000;
 
+// Parámetros de cálculo editables por proyecto (p.config). Los de arriba son los valores por defecto.
+export const PARAMETROS_DEFECTO = {
+  sistema: 'auto',          // 'auto' (según demanda) | 'mono' | 'tri'
+  tensionMono: TENSION,     // V fase-neutro
+  tensionTri: 380,          // V entre fases
+  vaBocaIUG: 60, factorIUG: 2 / 3, vaTUG: 2200, vaTUEMin: 3300,
+  limiteMonoVA: 7000,       // por encima se recomienda trifásico
+  simultaneidad: null,      // null = automática según cantidad de circuitos
+  general: null, diferencial: null, // null = automático
+};
+export const parametros = (p) => ({ ...PARAMETROS_DEFECTO, ...((p && p.config) || {}) });
+
 // Diferenciales de uso doméstico [aproximado]
 export const DIFERENCIALES = [25, 40, 63];
 export const DIFERENCIAL_SENSIBILIDAD_MA = 30; // 770.14.2.3 [fuente 2]
@@ -166,16 +178,28 @@ export function gradoParaPuntos(gradoId, m2Total, dormitorioMaxM2) {
   return gradoId;
 }
 
-/** Calibre de protección y sección para un circuito. */
-export function dimensionarCircuito(tipo, corriente) {
+/**
+ * Calibre de protección y sección para un circuito.
+ * protManual / secManual (opcionales) reemplazan los valores automáticos.
+ */
+export function dimensionarCircuito(tipo, corriente, protManual, secManual) {
   const t = TIPOS_CIRCUITO[tipo];
   let prot = PROTECCIONES.find((p) => p >= corriente && p >= t.minProt);
   if (prot === undefined) prot = PROTECCIONES[PROTECCIONES.length - 1];
   const excede = corriente > t.maxProt || prot > t.maxProt;
-  const shown = excede ? Math.min(prot, t.maxProt) : prot;
-  const sec = SECCIONES.find((s) => s.iz >= shown && !(tipo === 'IUG' && shown > 10 && s.mm2 < 2.5))
-    || SECCIONES[SECCIONES.length - 1];
-  return { proteccion: shown, seccion: sec.mm2, excede };
+  const protAuto = excede ? Math.min(prot, t.maxProt) : prot;
+  const secPara = (pr) => SECCIONES.find((s) => s.iz >= pr && !(tipo === 'IUG' && pr > 10 && s.mm2 < 2.5)) || SECCIONES[SECCIONES.length - 1];
+  const secAuto = secPara(protAuto).mm2;
+  const manualProt = protManual > 0, manualSec = secManual > 0;
+  const proteccion = manualProt ? protManual : protAuto;
+  const seccion = manualSec ? secManual : secPara(proteccion).mm2;
+  const iz = (SECCIONES.find((s) => s.mm2 === seccion) || { iz: Infinity }).iz;
+  return {
+    proteccion, seccion, excede, protAuto, secAuto, manualProt, manualSec,
+    subdimensionada: manualProt && proteccion < corriente,   // la térmica no soporta la carga
+    superaMax: manualProt && proteccion > t.maxProt,          // más que el máximo del tipo de circuito
+    secInsuficiente: iz < proteccion,                         // el cable no soporta la térmica
+  };
 }
 
 export const COLORES_CIRCUITO = ['#ffd400', '#4fc3f7', '#ff7043', '#81c784', '#ba68c8', '#f06292', '#4db6ac', '#ffb74d', '#a1887f', '#90a4ae'];

@@ -5,7 +5,7 @@ import { dirMuro, ESPESOR, simbolo, arcoSVG, cableadoCircuito, cableadoAlimentac
 import { CATALOGO_MUEBLES, mueblePorId } from './muebles.js';
 import { dibujar, elementoEn, aMundo } from './render.js';
 import {
-  TIPOS_AMBIENTE, nombreAmbiente, TIPOS_PUNTO, TIPOS_CANO, CATALOGO_CANOS, TIPOS_CABLES, CABLEADO_DEFECTO, COLORES_CIRCUITO, TIPOS_CIRCUITO, GRADOS,
+  TIPOS_AMBIENTE, nombreAmbiente, TIPOS_PUNTO, PARAMETROS_DEFECTO, parametros, TIPOS_CANO, CATALOGO_CANOS, TIPOS_CABLES, CABLEADO_DEFECTO, COLORES_CIRCUITO, TIPOS_CIRCUITO, GRADOS,
 } from './rules.js';
 import { cuadroDeCargas } from './loads.js';
 import { revisarProyecto } from './validator.js';
@@ -867,10 +867,54 @@ $('#fileImport').addEventListener('change', async (e) => {
   } catch (err) { toast(err.message || 'No se pudo importar el archivo'); }
 });
 
-function abrirCuadro() {
-  $('#cuadroHtml').innerHTML = htmlCuadroCargas(cuadroDeCargas(P()));
-  abrir('#dlgCuadro');
+// ---------- cuadro de cargas editable ----------
+const CAMPOS_CFG = [
+  ['tensionMono', 'Tensión monofásica (V)', 100, 250, 1],
+  ['tensionTri', 'Tensión trifásica entre fases (V)', 200, 500, 1],
+  ['vaBocaIUG', 'VA por boca de iluminación', 10, 300, 1],
+  ['factorIUG', 'Factor de demanda IUG', 0.1, 1, 0.01],
+  ['vaTUG', 'VA por circuito TUG', 500, 8000, 50],
+  ['vaTUEMin', 'VA mínimo por circuito TUE', 500, 12000, 50],
+  ['limiteMonoVA', 'Límite monofásico (VA)', 1000, 20000, 100],
+];
+function renderCuadro() {
+  const cu = cuadroDeCargas(P()), c = cu.config;
+  const num = (k, t, mn, mx, st) => `<label>${t}<input type="number" data-cfg="${k}" min="${mn}" max="${mx}" step="${st}" value="${+Number(c[k]).toFixed(3)}"></label>`;
+  const opt = (v, txt) => `<option value="${v}"${c.sistema === v ? ' selected' : ''}>${txt}</option>`;
+  $('#cuadroHtml').innerHTML = `<div class="params">
+    <label>Tipo de instalación<select data-cfg="sistema">${opt('auto', 'Automática (según la demanda)')}${opt('mono', 'Monofásica (220 V)')}${opt('tri', 'Trifásica (3×380/220 V)')}</select></label>
+    <p class="ayuda">${cu.trifasico ? 'Trifásica' : 'Monofásica'}${c.sistema === 'auto' ? ' (elegida automáticamente: ' + (cu.sugiereTri ? 'la demanda supera' : 'la demanda no supera') + ' ' + Math.round(c.limiteMonoVA) + ' VA)' : ''}. Los circuitos terminales siempre son monofásicos; en trifásica se reparten entre las fases R, S y T.</p>
+    <details><summary>⚙ Parámetros de cálculo</summary><div class="pg">${CAMPOS_CFG.map((x) => num(...x)).join('')}
+      <label>Simultaneidad<input type="number" data-cfg="simultaneidad" min="0.1" max="1" step="0.05" value="${c.simultaneidad != null ? c.simultaneidad : ''}" placeholder="Auto (${cu.coefAuto})"></label></div>
+      <button class="btn" data-cfgreset>Restablecer valores por defecto</button></details></div>` + htmlCuadroCargas(cu, true);
 }
+function abrirCuadro() { renderCuadro(); abrir('#dlgCuadro'); }
+$('#cuadroHtml').addEventListener('click', (e) => {
+  if (!e.target.closest('[data-cfgreset]')) return;
+  modelo.mutar((p) => { p.config = { sistema: parametros(p).sistema }; });
+  renderCuadro();
+});
+$('#cuadroHtml').addEventListener('change', (e) => {
+  const el = e.target;
+  if (el.dataset.cfg) {
+    const k = el.dataset.cfg;
+    let v;
+    if (k === 'sistema') v = el.value;
+    else if (el.value === '') v = null;
+    else {
+      v = Number(String(el.value).replace(',', '.'));
+      const campo = CAMPOS_CFG.find((x) => x[0] === k);
+      const [mn, mx] = campo ? [campo[2], campo[3]] : k === 'simultaneidad' ? [0.1, 1] : [0, Infinity];
+      if (!Number.isFinite(v) || v < mn || v > mx) { toast(`Valor fuera de rango (${mn} a ${mx})`); renderCuadro(); return; }
+    }
+    modelo.mutar((p) => { p.config = { ...(p.config || {}), [k]: v }; });
+  } else if (el.dataset.k) {
+    const id = el.dataset.id, k = el.dataset.k, v = el.value === '' ? null : (k === 'fase' ? el.value : Number(el.value));
+    const campo = { prot: 'proteccion', sec: 'seccion', fase: 'fase' }[k];
+    modelo.mutar((p) => { const c = p.circuitos.find((x) => x.id === id); if (!c) return; if (v == null) delete c[campo]; else c[campo] = v; });
+  } else return;
+  renderCuadro();
+});
 function abrirAjustes() {
   const p = P();
   $('#ajDif').checked = p.ajustes.diferencial; $('#ajPat').checked = p.ajustes.pat; $('#ajPaso').value = String(p.paso || 10);

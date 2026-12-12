@@ -2,7 +2,7 @@
 import { arcoSVG, canos, dirMuro, tramosMuro, primitivasAbertura, simbolo, cotaMuro, puntoEnMuro, ESPESOR } from './plano.js';
 import { primitivasMuebleMundo } from './muebles.js';
 import { bbox } from './geometry.js';
-import { nombreAmbiente, gradoPorSuperficie } from './rules.js';
+import { nombreAmbiente, gradoPorSuperficie, PROTECCIONES, SECCIONES, DIFERENCIALES } from './rules.js';
 
 export const ESCALAS = [20, 25, 50, 75, 100, 200];
 const A4 = { w: 297, h: 210 }; // horizontal
@@ -159,11 +159,35 @@ export function generarSVGPagina(p, derivados, escala, ahora = new Date()) {
   return { svg, orient: aj.orient, entra: aj.entra };
 }
 
-/** Segunda página: cuadro de cargas. */
-export function htmlCuadroCargas(cuadro) {
+/** Segunda página: cuadro de cargas. Con ed = true las térmicas, secciones y fases son editables. */
+export function htmlCuadroCargas(cuadro, ed = false) {
   const r = (v, d = 1) => v.toFixed(d).replace('.', ',');
+  const tri = cuadro.trifasico;
+  const opt = (v, sel, txt) => `<option value="${v}"${String(v) === String(sel) ? ' selected' : ''}>${txt}</option>`;
+  const celdaProt = (f) => ed
+    ? `<select data-k="prot" data-id="${f.id}" class="${f.subdimensionada || f.superaMax ? 'mal' : ''}">${opt('', f.manualProt ? f.proteccion : '', `Auto (${f.protAuto} A)`)}${PROTECCIONES.map((x) => opt(x, f.manualProt ? f.proteccion : '', x + ' A')).join('')}</select>`
+    : `${f.proteccion} A${f.manualProt ? '*' : ''}`;
+  const celdaSec = (f) => ed
+    ? `<select data-k="sec" data-id="${f.id}" class="${f.secInsuficiente ? 'mal' : ''}">${opt('', f.manualSec ? f.seccion : '', `Auto (${f.secAuto} mm²)`)}${SECCIONES.map((x) => opt(x.mm2, f.manualSec ? f.seccion : '', x.mm2 + ' mm²')).join('')}</select>`
+    : `${f.seccion} mm²${f.manualSec ? '*' : ''}`;
+  const celdaFase = (f) => ed
+    ? `<select data-k="fase" data-id="${f.id}">${opt('', f.faseManual ? f.fase : '', `Auto (${f.fase})`)}${['R', 'S', 'T'].map((x) => opt(x, f.faseManual ? f.fase : '', x)).join('')}</select>`
+    : `${f.fase}${f.faseManual ? '*' : ''}`;
   const filas = cuadro.filas.map((f) =>
-    `<tr><td>${esc(f.nombre)}</td><td>${f.tipo}</td><td>${f.bocas}</td><td>${Math.round(f.va)}</td><td>${r(f.corriente)}</td><td>${f.proteccion} A</td><td>${f.seccion} mm²</td><td>${Math.round(f.uso)} %</td></tr>`).join('');
-  return `<table class="cc"><thead><tr><th>Circuito</th><th>Tipo</th><th>Bocas</th><th>Potencia (VA)</th><th>Corriente (A)</th><th>Térmica</th><th>Sección</th><th>% uso</th></tr></thead><tbody>${filas}</tbody>
-  <tfoot><tr><td colspan="2">Total</td><td>${cuadro.totalBocas}</td><td>${Math.round(cuadro.totalVA)}</td><td colspan="4">Demanda aprox. (simultaneidad ${cuadro.coef}): ${Math.round(cuadro.demandaVA)} VA — ${r(cuadro.corrienteTotal)} A — Interruptor general ${cuadro.general} A — Diferencial sugerido ${cuadro.diferencial} A / 30 mA</td></tr></tfoot></table>`;
+    `<tr><td>${esc(f.nombre)}</td><td>${f.tipo}</td><td>${f.bocas}</td><td>${Math.round(f.va)}</td><td>${r(f.corriente)}</td>${tri ? `<td>${celdaFase(f)}</td>` : ''}<td>${celdaProt(f)}</td><td>${celdaSec(f)}</td><td>${Math.round(f.uso)} %</td></tr>`).join('');
+  const selGeneral = ed
+    ? `<select data-cfg="general">${opt('', cuadro.generalManual ? cuadro.general : '', `Auto (${cuadro.generalAuto} A)`)}${PROTECCIONES.map((x) => opt(x, cuadro.generalManual ? cuadro.general : '', x + ' A')).join('')}</select>`
+    : `${cuadro.general} A${cuadro.generalManual ? '*' : ''}`;
+  const selDif = ed
+    ? `<select data-cfg="diferencial">${opt('', cuadro.diferencialManual ? cuadro.diferencial : '', `Auto (${cuadro.diferencialAuto} A)`)}${DIFERENCIALES.map((x) => opt(x, cuadro.diferencialManual ? cuadro.diferencial : '', x + ' A')).join('')}</select>`
+    : `${cuadro.diferencial} A${cuadro.diferencialManual ? '*' : ''}`;
+  const sistema = tri ? `Trifásica ${cuadro.config.tensionTri}/${cuadro.config.tensionMono} V (3F+N)` : `Monofásica ${cuadro.config.tensionMono} V`;
+  const resumen = `Demanda aprox. (simultaneidad ${r(cuadro.coef, 2)}${cuadro.config.simultaneidad != null ? '*' : ''}): ${Math.round(cuadro.demandaVA)} VA — ${r(cuadro.corrienteTotal)} A${tri ? ' (fase más cargada)' : ''}`;
+  const colsFoot = tri ? 5 : 4;
+  const faseTabla = tri && cuadro.fases
+    ? `<table class="cc cc-fases"><thead><tr><th>Fase</th><th>Potencia (VA)</th><th>Corriente (A)</th></tr></thead><tbody>${cuadro.fases.map((f) => `<tr><td>${f.id}</td><td>${Math.round(f.va)}</td><td>${r(f.corriente)}</td></tr>`).join('')}</tbody><tfoot><tr><td colspan="3">Desequilibrio entre fases: ${r(cuadro.desequilibrio, 0)} % — con carga equilibrada: ${r(cuadro.corrienteEquilibrada)} A por fase (${cuadro.config.tensionTri} V)</td></tr></tfoot></table>`
+    : '';
+  return `<p class="cc-sis"><b>Instalación:</b> ${sistema}</p><table class="cc"><thead><tr><th>Circuito</th><th>Tipo</th><th>Bocas</th><th>Potencia (VA)</th><th>Corriente (A)</th>${tri ? '<th>Fase</th>' : ''}<th>Térmica</th><th>Sección</th><th>% uso</th></tr></thead><tbody>${filas}</tbody>
+  <tfoot><tr><td colspan="2">Total</td><td>${cuadro.totalBocas}</td><td>${Math.round(cuadro.totalVA)}</td><td colspan="${colsFoot}">${resumen}</td></tr>
+  <tr><td colspan="${tri ? 9 : 8}">Interruptor general ${tri ? 'tetrapolar ' : ''}${selGeneral} — Diferencial ${selDif} / 30 mA${!ed && (cuadro.generalManual || cuadro.diferencialManual) ? '' : ''}</td></tr></tfoot></table>${faseTabla}${ed ? '' : '<p class="cc-nota">* valor elegido manualmente</p>'}`;
 }
